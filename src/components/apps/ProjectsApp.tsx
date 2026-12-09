@@ -19,23 +19,65 @@ const PROJECT_VIDEOS: Record<string, string> = {
   'horilla-ai-recruitment': '/videos/horilla-demo.mp4',
 };
 
+function PlayIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
+      <polygon points="6 3 20 12 6 21 6 3" />
+    </svg>
+  );
+}
+function PauseIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
+      <rect x="5" y="3" width="5" height="18" rx="1" />
+      <rect x="14" y="3" width="5" height="18" rx="1" />
+    </svg>
+  );
+}
+function PrevIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
+      <polygon points="19 20 9 12 19 4 19 20" />
+      <rect x="5" y="4" width="2" height="16" />
+    </svg>
+  );
+}
+function NextIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
+      <polygon points="5 4 15 12 5 20 5 4" />
+      <rect x="17" y="4" width="2" height="16" />
+    </svg>
+  );
+}
+
 function ProjectShowcase({ projects, isLight }: { projects: Project[]; isLight: boolean }) {
   const playable = projects.filter((p) => PROJECT_VIDEOS[p.name.toLowerCase()]);
   const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(true);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const current = playable[index % Math.max(playable.length, 1)];
 
   useEffect(() => {
+    setPlaying(true);
     videoRef.current?.play().catch(() => {
       // Autoplay can be refused in some embedding contexts; the video just
-      // sits on its first frame until a user interacts with it.
+      // sits on its first frame until a user interacts with it, and the
+      // onPlay/onPause handlers below keep `playing` honest either way.
     });
   }, [index]);
 
   if (!current) return null;
 
   const next = () => setIndex((i) => (i + 1) % playable.length);
+  const prev = () => setIndex((i) => (i - 1 + playable.length) % playable.length);
+  const togglePlay = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (v.paused) v.play().catch(() => {});
+    else v.pause();
+  };
 
   const textPrimary = isLight ? '#1c1c1e' : '#ffffff';
   const textMuted = isLight ? 'text-black/55' : 'text-white/60';
@@ -45,8 +87,11 @@ function ProjectShowcase({ projects, isLight }: { projects: Project[]; isLight: 
 
   return (
     <div className="px-5 pb-6">
-      {/* Video stage */}
-      <div className="relative h-[320px] overflow-hidden rounded-2xl bg-black">
+      {/* Video stage — a visitor can step through projects manually (prev/
+          next) and pause to actually look at a frame, rather than only
+          ever riding the auto-advancing loop. Controls stay hidden until
+          hovered so the loop still reads as ambient/decorative at rest. */}
+      <div className="group relative h-[320px] overflow-hidden rounded-2xl bg-black">
         <video
           key={current.id}
           ref={videoRef}
@@ -55,6 +100,8 @@ function ProjectShowcase({ projects, isLight }: { projects: Project[]; isLight: 
           muted
           playsInline
           onEnded={next}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
           className="h-full w-full object-contain"
         />
 
@@ -72,6 +119,40 @@ function ProjectShowcase({ projects, isLight }: { projects: Project[]; isLight: 
             ))}
           </div>
         )}
+
+        <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-4 pb-4 opacity-0 transition-opacity group-hover:opacity-100">
+          {playable.length > 1 && (
+            <button
+              type="button"
+              aria-label="Previous project"
+              onClick={prev}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition hover:scale-105 hover:text-white"
+              style={{ background: 'rgba(10,10,14,0.55)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }}
+            >
+              <PrevIcon className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label={playing ? 'Pause' : 'Play'}
+            onClick={togglePlay}
+            className="flex h-11 w-11 items-center justify-center rounded-full text-black transition hover:scale-105"
+            style={{ background: '#ffffff' }}
+          >
+            {playing ? <PauseIcon className="h-[18px] w-[18px]" /> : <PlayIcon className="ml-0.5 h-[18px] w-[18px]" />}
+          </button>
+          {playable.length > 1 && (
+            <button
+              type="button"
+              aria-label="Next project"
+              onClick={next}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition hover:scale-105 hover:text-white"
+              style={{ background: 'rgba(10,10,14,0.55)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }}
+            >
+              <NextIcon className="h-4 w-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Info panel for whoever's playing right now — full width, one

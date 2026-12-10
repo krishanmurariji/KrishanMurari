@@ -1,34 +1,28 @@
-// Content for the dock's "Projects" window (see APP_BODIES in
-// AppWindow.tsx) — a hand-picked set of repos (see SHOWN_REPOS in
-// src/lib/github-projects.ts), fetched live from GitHub at runtime. One
-// project is shown at a time, full width: its demo video plays to
-// completion, then both the video and the info panel below it (name,
-// description, languages, Fork/Live/Code) advance together to the next
-// project, looping through all four forever. No live-site preview or
-// per-project card grid — just the video and that one panel, in sync.
+// Content for the dock's "Portfolio" window (see APP_BODIES in
+// AppWindow.tsx). One project at a time: its demo video on top, and a case
+// study under it (the problem, what Krishan built, highlights, stack and
+// links). A row of project tabs lets a visitor jump straight to any one;
+// the video still auto-advances to the next project when it ends.
+//
+// The projects and their copy come from src/data/projects.ts, so the window
+// renders instantly with no network call. GitHub is only asked for two
+// optional extras (latest release tag, language mix); if GitHub is slow or
+// rate-limited the card simply shows without them.
 import { useEffect, useRef, useState } from 'react';
-import { fetchLiveProjects, GITHUB_USER, FALLBACK_LANGUAGE_COLOR, type Project } from '../../lib/github-projects';
-
-// Demo recordings, keyed by repo name (matching SHOWN_REPOS in
-// github-projects.ts). A repo with no entry here is skipped by the
-// showcase entirely — nothing to play or show for it.
-const PROJECT_VIDEOS: Record<string, string> = {
-  noor: '/videos/noor-demo.mp4',
-  'ally-releases': '/videos/ally-demo.mp4',
-  smallmart: '/videos/smallmart-demo.mp4',
-  'horilla-ai-recruitment': '/videos/horilla-demo.mp4',
-};
+import { PROJECTS, GITHUB_USER, type PortfolioProject } from '../../data/projects';
+import { fetchRepoExtras, type RepoExtras } from '../../lib/github-projects';
+import { usePrefersReducedMotion } from '../../lib/useReducedMotion';
 
 function PlayIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
+    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" {...props}>
       <polygon points="6 3 20 12 6 21 6 3" />
     </svg>
   );
 }
 function PauseIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
+    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" {...props}>
       <rect x="5" y="3" width="5" height="18" rx="1" />
       <rect x="14" y="3" width="5" height="18" rx="1" />
     </svg>
@@ -36,7 +30,7 @@ function PauseIcon(props: React.SVGProps<SVGSVGElement>) {
 }
 function PrevIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
+    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" {...props}>
       <polygon points="19 20 9 12 19 4 19 20" />
       <rect x="5" y="4" width="2" height="16" />
     </svg>
@@ -44,34 +38,58 @@ function PrevIcon(props: React.SVGProps<SVGSVGElement>) {
 }
 function NextIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
+    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" {...props}>
       <polygon points="5 4 15 12 5 20 5 4" />
       <rect x="17" y="4" width="2" height="16" />
     </svg>
   );
 }
 
-function ProjectShowcase({ projects, isLight }: { projects: Project[]; isLight: boolean }) {
-  const playable = projects.filter((p) => PROJECT_VIDEOS[p.name.toLowerCase()]);
+const glassButton = {
+  background: 'rgba(10,10,14,0.55)',
+  backdropFilter: 'blur(10px)',
+  WebkitBackdropFilter: 'blur(10px)',
+} as const;
+
+function useRepoExtras(project: PortfolioProject): RepoExtras | null {
+  const [extras, setExtras] = useState<RepoExtras | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setExtras(null);
+    fetchRepoExtras(project.repo)
+      .then((e) => {
+        if (!cancelled) setExtras(e);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [project.repo]);
+  return extras;
+}
+
+function ProjectShowcase({ isLight }: { isLight: boolean }) {
   const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const reducedMotion = usePrefersReducedMotion();
+  // With reduced motion the demo waits for a press instead of autoplaying.
+  const [playing, setPlaying] = useState(!reducedMotion);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  const current = playable[index % Math.max(playable.length, 1)];
+  const current = PROJECTS[index % PROJECTS.length];
+  const extras = useRepoExtras(current);
 
   useEffect(() => {
-    setPlaying(true);
+    if (reducedMotion) return;
     videoRef.current?.play().catch(() => {
-      // Autoplay can be refused in some embedding contexts; the video just
-      // sits on its first frame until a user interacts with it, and the
-      // onPlay/onPause handlers below keep `playing` honest either way.
+      // Autoplay can be refused in some embedding contexts; the video sits
+      // on its first frame and the onPlay/onPause handlers keep `playing`
+      // honest either way.
     });
-  }, [index]);
+  }, [index, reducedMotion]);
 
-  if (!current) return null;
-
-  const next = () => setIndex((i) => (i + 1) % playable.length);
-  const prev = () => setIndex((i) => (i - 1 + playable.length) % playable.length);
+  const count = PROJECTS.length;
+  const next = () => setIndex((i) => (i + 1) % count);
+  const prev = () => setIndex((i) => (i - 1 + count) % count);
   const togglePlay = () => {
     const v = videoRef.current;
     if (!v) return;
@@ -80,121 +98,149 @@ function ProjectShowcase({ projects, isLight }: { projects: Project[]; isLight: 
   };
 
   const textPrimary = isLight ? '#1c1c1e' : '#ffffff';
-  const textMuted = isLight ? 'text-black/55' : 'text-white/60';
-  const outlineBtnBorder = isLight ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.14)';
+  const textMuted = isLight ? 'text-black/60' : 'text-white/65';
+  const labelClass = isLight ? 'text-black/45' : 'text-white/45';
+  const border = isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.14)';
+  const chipBg = isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.08)';
   const outlineBtnText = isLight ? 'text-black/80' : 'text-white/85';
   const outlineBtnHover = isLight ? 'hover:bg-black/5' : 'hover:bg-white/10';
+  const accent = extras?.languages[0]?.color ?? (isLight ? '#1c1c1e' : '#ffffff');
+  const accentText = extras?.languages[0] ? '#000000' : isLight ? '#ffffff' : '#000000';
 
   return (
     <div className="px-5 pb-6">
-      {/* Video stage — a visitor can step through projects manually (prev/
-          next) and pause to actually look at a frame, rather than only
-          ever riding the auto-advancing loop. Controls stay hidden until
-          hovered so the loop still reads as ambient/decorative at rest. */}
-      <div className="group relative h-[320px] overflow-hidden rounded-2xl bg-black">
+      {/* Project tabs: every project is one click away, and the visitor can
+          see at a glance how many there are. */}
+      <div role="tablist" aria-label="Projects" className="mb-3 flex flex-wrap gap-2">
+        {PROJECTS.map((p, i) => {
+          const selected = i === index % count;
+          return (
+            <button
+              key={p.slug}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls="project-panel"
+              onClick={() => setIndex(i)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${selected ? '' : outlineBtnHover}`}
+              style={{
+                border: `1px solid ${selected ? 'transparent' : border}`,
+                background: selected ? (isLight ? '#1c1c1e' : '#ffffff') : 'transparent',
+                color: selected ? (isLight ? '#ffffff' : '#000000') : textPrimary,
+              }}
+            >
+              {p.title}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Video stage. Controls stay hidden until hover or keyboard focus so
+          the loop reads as ambient at rest. */}
+      <div className="group relative h-[300px] overflow-hidden rounded-2xl bg-black">
         <video
-          key={current.id}
+          key={current.slug}
           ref={videoRef}
-          src={PROJECT_VIDEOS[current.name.toLowerCase()]}
-          autoPlay
+          src={current.video}
+          autoPlay={!reducedMotion}
           muted
           playsInline
+          preload="metadata"
+          aria-label={`${current.title} demo video`}
           onEnded={next}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           className="h-full w-full object-contain"
         />
 
-        {playable.length > 1 && (
-          <div className="absolute right-4 top-4 flex gap-1.5">
-            {playable.map((p, i) => (
-              <button
-                key={p.id}
-                type="button"
-                aria-label={`Play ${p.name} demo`}
-                onClick={() => setIndex(i)}
-                className="h-1.5 rounded-full transition-all"
-                style={{ width: i === index % playable.length ? 20 : 8, background: i === index % playable.length ? '#ffffff' : 'rgba(255,255,255,0.4)' }}
-              />
-            ))}
-          </div>
-        )}
-
-        <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-4 pb-4 opacity-0 transition-opacity group-hover:opacity-100">
-          {playable.length > 1 && (
-            <button
-              type="button"
-              aria-label="Previous project"
-              onClick={prev}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition hover:scale-105 hover:text-white"
-              style={{ background: 'rgba(10,10,14,0.55)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }}
-            >
-              <PrevIcon className="h-4 w-4" />
-            </button>
-          )}
+        <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-4 pb-4 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
           <button
             type="button"
-            aria-label={playing ? 'Pause' : 'Play'}
+            aria-label="Previous project"
+            onClick={prev}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition hover:scale-105 hover:text-white"
+            style={glassButton}
+          >
+            <PrevIcon className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            aria-label={playing ? 'Pause demo' : 'Play demo'}
             onClick={togglePlay}
             className="flex h-11 w-11 items-center justify-center rounded-full text-black transition hover:scale-105"
             style={{ background: '#ffffff' }}
           >
             {playing ? <PauseIcon className="h-[18px] w-[18px]" /> : <PlayIcon className="ml-0.5 h-[18px] w-[18px]" />}
           </button>
-          {playable.length > 1 && (
-            <button
-              type="button"
-              aria-label="Next project"
-              onClick={next}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition hover:scale-105 hover:text-white"
-              style={{ background: 'rgba(10,10,14,0.55)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }}
-            >
-              <NextIcon className="h-4 w-4" />
-            </button>
-          )}
+          <button
+            type="button"
+            aria-label="Next project"
+            onClick={next}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition hover:scale-105 hover:text-white"
+            style={glassButton}
+          >
+            <NextIcon className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
-      {/* Info panel for whoever's playing right now — full width, one
-          project at a time, swapping in step with the video above. */}
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
+      {/* Case study for the project on screen. */}
+      <article id="project-panel" role="tabpanel" aria-label={current.title} className="mt-5">
+        <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-xl font-bold" style={{ color: textPrimary }}>
-            {current.name}
+            {current.title}
           </h3>
-          <p className={`mt-1.5 max-w-2xl text-sm leading-relaxed ${textMuted}`}>{current.description}</p>
-
-          {current.languages.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-3">
-              {current.languages.map((lang) => (
-                <span key={lang.name} className={`flex items-center gap-1.5 text-xs font-medium ${textMuted}`}>
-                  <span className="h-2 w-2 rounded-full" style={{ background: lang.color }} />
-                  {lang.name}
-                </span>
-              ))}
-            </div>
+          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${textMuted}`} style={{ background: chipBg }}>
+            {current.platform}
+          </span>
+          {extras?.releaseTag && (
+            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${textMuted}`} style={{ background: chipBg }}>
+              {extras.releaseTag}
+            </span>
           )}
         </div>
+        <p className={`mt-1 text-sm font-medium ${textMuted}`}>{current.tagline}</p>
 
-        <div className="flex shrink-0 gap-2">
-          <a
-            href={`${current.repoUrl}/fork`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${outlineBtnText} ${outlineBtnHover}`}
-            style={{ border: `1px solid ${outlineBtnBorder}` }}
-          >
-            Fork
-          </a>
-          {current.homepage && (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <h4 className={`text-[11px] font-semibold uppercase tracking-wider ${labelClass}`}>The problem</h4>
+            <p className={`mt-1 text-sm leading-relaxed ${textMuted}`}>{current.problem}</p>
+          </div>
+          <div>
+            <h4 className={`text-[11px] font-semibold uppercase tracking-wider ${labelClass}`}>What I built</h4>
+            <p className={`mt-1 text-sm leading-relaxed ${textMuted}`}>{current.role}</p>
+          </div>
+        </div>
+
+        <h4 className={`mt-4 text-[11px] font-semibold uppercase tracking-wider ${labelClass}`}>Highlights</h4>
+        <ul className={`mt-1.5 list-disc space-y-1 pl-5 text-sm leading-relaxed ${textMuted}`}>
+          {current.highlights.map((h) => (
+            <li key={h}>{h}</li>
+          ))}
+        </ul>
+
+        <ul aria-label="Tech stack" className="mt-4 flex flex-wrap gap-1.5">
+          {current.stack.map((s) => (
+            <li
+              key={s}
+              className={`rounded-md px-2 py-1 text-[11px] font-medium ${textMuted}`}
+              style={{ background: chipBg }}
+            >
+              {s}
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-5 flex flex-wrap gap-2">
+          {current.primaryLink && (
             <a
-              href={current.homepage}
+              href={current.primaryLink.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-full px-4 py-2 text-xs font-semibold text-black transition hover:brightness-110"
-              style={{ background: current.languages[0]?.color ?? FALLBACK_LANGUAGE_COLOR }}
+              className="rounded-full px-4 py-2 text-xs font-semibold transition hover:brightness-110"
+              style={{ background: accent, color: accentText }}
             >
-              Live ↗
+              {current.primaryLink.label} ↗
             </a>
           )}
           <a
@@ -202,78 +248,39 @@ function ProjectShowcase({ projects, isLight }: { projects: Project[]; isLight: 
             target="_blank"
             rel="noopener noreferrer"
             className={`rounded-full px-4 py-2 text-xs font-semibold transition ${outlineBtnText} ${outlineBtnHover}`}
-            style={{ border: `1px solid ${outlineBtnBorder}` }}
+            style={{ border: `1px solid ${border}` }}
           >
-            Code
+            View on GitHub ↗
           </a>
         </div>
-      </div>
+      </article>
     </div>
   );
 }
 
 export default function ProjectsApp({ isLight = true }: { isLight?: boolean }) {
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchLiveProjects()
-      .then((p) => {
-        if (cancelled) return;
-        setProjects(p);
-        setStatus('ready');
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Failed to load projects.');
-        setStatus('error');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const bg = isLight ? '#f4f3f7' : '#0c0c10';
   const headingClass = isLight ? 'text-[#1c1c1e]' : 'text-white';
   const subTextClass = isLight ? 'text-black/50' : 'text-white/50';
 
   return (
     <div data-lenis-prevent className="no-scrollbar h-full w-full overflow-y-auto" style={{ background: bg }}>
-      <div className="px-6 pb-2 pt-6">
+      <div className="px-6 pb-3 pt-6">
         <h2 className={`text-lg font-semibold ${headingClass}`}>Projects</h2>
-      </div>
-
-      {status === 'loading' && (
-        <div className={`flex items-center justify-center gap-2 py-16 text-sm ${subTextClass}`}>
-          <span
-            className="h-4 w-4 animate-spin rounded-full border-2"
-            style={{ borderColor: isLight ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.2)', borderTopColor: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.7)' }}
-          />
-          Loading projects&hellip;
-        </div>
-      )}
-
-      {status === 'error' && (
-        <div className={`flex flex-col items-center gap-2 py-16 text-center text-sm ${subTextClass}`}>
-          <p>{error}</p>
+        <p className={`mt-0.5 text-xs ${subTextClass}`}>
+          Things I've designed and built. More on{' '}
           <a
             href={`https://github.com/${GITHUB_USER}`}
             target="_blank"
             rel="noopener noreferrer"
-            className={`underline underline-offset-2 ${isLight ? 'text-black/80' : 'text-white/80'}`}
+            className="underline underline-offset-2"
           >
-            View on GitHub instead ↗
+            GitHub
           </a>
-        </div>
-      )}
-
-      {status === 'ready' && projects.length === 0 && (
-        <div className={`py-16 text-center text-sm ${subTextClass}`}>No public projects with a live URL yet.</div>
-      )}
-
-      {status === 'ready' && projects.length > 0 && <ProjectShowcase projects={projects} isLight={isLight} />}
+          .
+        </p>
+      </div>
+      <ProjectShowcase isLight={isLight} />
     </div>
   );
 }

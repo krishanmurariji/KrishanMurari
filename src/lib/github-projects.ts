@@ -1,33 +1,24 @@
-// Project list for the dock's "Projects" window (see
-// src/components/apps/ProjectsApp.tsx) — a hand-picked set of repos (see
-// SHOWN_REPOS below), fetched live from the public GitHub API at runtime so
-// each card's language mix/commit count/latest release stay current without
-// a rebuild, but which repos appear at all is curated rather than
-// auto-discovered from everything public on the account. No token needed:
-// GitHub's REST API allows unauthenticated reads of public repos (60
-// req/hour per caller IP — since this runs client-side, that's per visitor).
-// Each shown repo costs up to 4 requests (repo, languages, latest release,
-// commit count), so 4 repos is ~16 requests per fresh page load — still
-// comfortably under that limit for a portfolio visit.
-export const GITHUB_USER = 'Krishanmurariji';
+// Optional live extras for the Portfolio window (ProjectsApp.tsx). The
+// projects themselves, their copy and their order are curated in
+// src/data/projects.ts and render instantly with no network at all. This
+// module only adds two small live details on top: the latest release tag
+// and the repo's language mix, fetched from GitHub's public REST API.
+//
+// Why extras only: GitHub allows 60 unauthenticated requests an hour per
+// visitor IP. When the whole list depended on those calls, a rate-limited
+// visitor (an office NAT, a recruiter refreshing a few times) saw an empty
+// Projects window. Now a failed call just means the card shows without its
+// release badge. Two requests per repo, cached for the visit.
+import { GITHUB_USER } from '../data/projects';
 
-// The only repos shown on the Projects page, in display order. Matched
-// case-insensitively against the repo name; a repo's fork status and
-// whether it has a homepage set don't matter here — if it's listed, it
-// shows, regardless (e.g. noor has no homepage set, and horilla-ai-
-// recruitment is a fork of horilla-opensource/horilla, and both still
-// belong here).
-const SHOWN_REPOS = ['noor', 'ally-releases', 'smallmart', 'horilla-ai-recruitment'];
-
-// GitHub's own linguist colors for the languages actually present across
-// these repos — not an exhaustive list, just what's there today; an
-// unlisted language falls back to FALLBACK_LANGUAGE_COLOR rather than
-// guessing.
+// GitHub's own linguist colours for the languages present across the
+// featured repos. Unlisted languages fall back to FALLBACK_LANGUAGE_COLOR.
 export const LANGUAGE_COLORS: Record<string, string> = {
   TypeScript: '#3178c6',
   JavaScript: '#f1e05a',
   HTML: '#e34c26',
   CSS: '#563d7c',
+  SCSS: '#c6538c',
   Python: '#3572A5',
   Kotlin: '#A97BFF',
   'C#': '#178600',
@@ -45,41 +36,11 @@ export interface ProjectLanguage {
   color: string;
 }
 
-export interface Project {
-  id: number;
-  name: string;
-  description: string;
-  // Null when the repo has no homepage set (e.g. a mobile app with no
-  // hosted web demo) — the card adapts (see ProjectsApp.tsx) rather than
-  // assuming every shown repo has a live URL.
-  homepage: string | null;
-  repoUrl: string;
-  // Every language GitHub reports for the repo (by byte count), top 4,
-  // not just the primary one.
-  languages: ProjectLanguage[];
-  topics: string[];
-  // Null when the per-commit-count request itself fails — distinct from 0,
-  // which is a real (if unlikely) answer for a brand-new repo.
-  commits: number | null;
-  // Latest release's tag name, or null when the repo has none.
+export interface RepoExtras {
+  /** Latest release's tag name, or null when there is none or the call failed. */
   releaseTag: string | null;
-  // "owner/repo" of the parent this was forked from, or null when it isn't
-  // a fork (or the base repo fetch didn't come back with a parent for some
-  // other reason).
-  forkOf: string | null;
-  updatedAt: string;
-}
-
-interface GitHubRepo {
-  id: number;
-  name: string;
-  fork: boolean;
-  description: string | null;
-  homepage: string | null;
-  html_url: string;
-  topics?: string[];
-  updated_at: string;
-  parent?: { full_name: string };
+  /** Top 4 languages by bytes. Empty when the call failed. */
+  languages: ProjectLanguage[];
 }
 
 async function fetchJson<T>(url: string): Promise<T | null> {
@@ -100,78 +61,24 @@ function topLanguages(bytes: Record<string, number> | null): ProjectLanguage[] {
     .map(([name]) => ({ name, color: LANGUAGE_COLORS[name] ?? FALLBACK_LANGUAGE_COLOR }));
 }
 
-// GitHub doesn't expose a total-commit-count field directly — the common
-// trick is asking for 1 commit per page and reading the last page number
-// off the response's Link header, which costs one request either way (the
-// commit body itself is discarded). No Link header at all means everything
-// fit on a single page, so the count is just how many commits came back (0
-// or 1).
-async function fetchCommitCount(owner: string, name: string): Promise<number | null> {
-  try {
-    const res = await fetch(`https://api.github.com/repos/${owner}/${name}/commits?per_page=1`, {
-      headers: { Accept: 'application/vnd.github+json' },
-    });
-    if (!res.ok) return null;
-    const link = res.headers.get('Link');
-    const lastPageMatch = link?.match(/[?&]page=(\d+)>;\s*rel="last"/);
-    if (lastPageMatch) return Number(lastPageMatch[1]);
-    const body = (await res.json()) as unknown[];
-    return body.length;
-  } catch {
-    return null;
-  }
-}
+// Cached per repo at module scope (in-flight promise included), so
+// reopening the window, or two quick opens, never repeat a request.
+const cache = new Map<string, Promise<RepoExtras>>();
 
-async function fetchOneProject(name: string): Promise<Project | null> {
-  const repo = await fetchJson<GitHubRepo>(`https://api.github.com/repos/${GITHUB_USER}/${name}`);
-  if (!repo) return null;
+export function fetchRepoExtras(repo: string): Promise<RepoExtras> {
+  const key = repo.toLowerCase();
+  const hit = cache.get(key);
+  if (hit) return hit;
 
-  const [languageBytes, release, commits] = await Promise.all([
-    fetchJson<Record<string, number>>(`https://api.github.com/repos/${GITHUB_USER}/${name}/languages`),
-    fetchJson<{ tag_name: string }>(`https://api.github.com/repos/${GITHUB_USER}/${name}/releases/latest`),
-    fetchCommitCount(GITHUB_USER, name),
-  ]);
-
-  return {
-    id: repo.id,
-    name: repo.name,
-    description: repo.description?.trim() || 'No description provided.',
-    homepage: repo.homepage?.trim() || null,
-    repoUrl: repo.html_url,
-    languages: topLanguages(languageBytes),
-    topics: repo.topics ?? [],
-    commits,
+  const base = `https://api.github.com/repos/${GITHUB_USER}/${repo}`;
+  const promise = Promise.all([
+    fetchJson<{ tag_name: string }>(`${base}/releases/latest`),
+    fetchJson<Record<string, number>>(`${base}/languages`),
+  ]).then(([release, languageBytes]) => ({
     releaseTag: release?.tag_name ?? null,
-    forkOf: repo.fork ? (repo.parent?.full_name ?? null) : null,
-    updatedAt: repo.updated_at,
-  };
-}
+    languages: topLanguages(languageBytes),
+  }));
 
-// Cached at module scope (not per-mount state) so reopening the window
-// after the first load doesn't re-fetch — the list only changes when the
-// user actually pushes something new to GitHub, not between clicks in one
-// visit. The in-flight promise itself is cached too, so two windows opened
-// back-to-back before the first request resolves share one fetch instead
-// of racing two.
-let cache: Project[] | null = null;
-let inFlight: Promise<Project[]> | null = null;
-
-export function fetchLiveProjects(): Promise<Project[]> {
-  if (cache) return Promise.resolve(cache);
-  if (inFlight) return inFlight;
-
-  // One repo's fetch failing (renamed, rate-limited, momentary network
-  // blip) shouldn't take the rest of the list down with it — it just drops
-  // out silently, same as if it had never been listed.
-  inFlight = Promise.all(SHOWN_REPOS.map((name) => fetchOneProject(name).catch(() => null)))
-    .then((results) => {
-      const projects = results.filter((p): p is Project => p !== null);
-      cache = projects;
-      return projects;
-    })
-    .finally(() => {
-      inFlight = null;
-    });
-
-  return inFlight;
+  cache.set(key, promise);
+  return promise;
 }

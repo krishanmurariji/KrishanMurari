@@ -10,7 +10,6 @@ import AppWindow, { useSharedSnapshots } from './components/AppWindow';
 import Scene from './components/Scene';
 import SceneErrorBoundary from './components/SceneErrorBoundary';
 import AppErrorBoundary from './components/AppErrorBoundary';
-import SeoContent from './components/SeoContent';
 import MenuBar from './components/MenuBar';
 import DesktopWidgets from './components/DesktopWidgets';
 import ChatAssistant from './components/ChatAssistant';
@@ -185,9 +184,9 @@ export default function App() {
     // Commented out per request — CertificationsApp and CertificateIcon's
     // import stay wired elsewhere, so this is a one-line restore too.
     // { id: 'certifications', label: 'Certifications', icon: CertificateIcon, kind: 'placeholder' },
-    // Portfolio — ProjectsApp (APP_BODIES['projects'] in AppWindow.tsx) was
-    // already fully built (live GitHub repos with homepages, fetched via
-    // github-projects.ts) but had no dock entry at all. Re-enabled per
+    // Portfolio — ProjectsApp (APP_BODIES['projects'] in AppWindow.tsx),
+    // driven by the curated list in src/data/projects.ts. It once had no
+    // dock entry at all. Re-enabled per
     // request in place of Certifications; icon is TuxedoIcon (own comment
     // in MacIcons.tsx), swapped in from the plain folder glyph per a later
     // explicit request.
@@ -324,12 +323,9 @@ export default function App() {
     // open) read this same app-wide YouTube playback state, so it needs to
     // be a shared ancestor of both rather than owned by either.
     <YouTubePlayerProvider>
-    {/* Unconditional, outside every loading/lock-screen/error-boundary gate
-        and outside SmoothScroll's own scroll wrapper — a screen reader or a
-        search crawler should see this on the very first render no matter
-        what state the rest of the desktop is in. See SeoContent's own
-        comment for why it needs to exist at all. */}
-    <SeoContent />
+    {/* The crawlable, screen-reader introduction (name, bio, projects,
+        experience) is static HTML in index.html (#seo-content), outside
+        React entirely, so it is in the first response for every crawler. */}
     <SmoothScroll>
       <AnimatePresence mode="wait">
         {isLoading && (

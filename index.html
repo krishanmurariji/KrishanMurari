@@ -14,7 +14,7 @@
     <title>Krishan Murari — Full Stack Developer &amp; Software Engineer</title>
     <meta
       name="description"
-      content="Krishan Murari is a Full Stack Developer building scalable web apps with C#, ASP.NET Core, Angular, and TypeScript — HRMS, telehealth, and SaaS platforms with AI integrations like GPT-4o."
+      content="Krishan Murari is a Full Stack Developer in Mohali, India, building web apps with C#, ASP.NET Core, Angular and AI. Projects include Ally, Small Mart and Ariel HRMS."
     />
     <meta name="author" content="Krishan Murari" />
     <meta name="robots" content="index, follow" />
@@ -30,20 +30,35 @@
     <meta property="og:title" content="Krishan Murari — Full Stack Developer & Software Engineer" />
     <meta
       property="og:description"
-      content="Krishan Murari is a Full Stack Developer building scalable web apps with C#, ASP.NET Core, Angular, and TypeScript — HRMS, telehealth, and SaaS platforms with AI integrations like GPT-4o."
+      content="Krishan Murari is a Full Stack Developer in Mohali, India, building web apps with C#, ASP.NET Core, Angular and AI. Projects include Ally, Small Mart and Ariel HRMS."
     />
     <meta property="og:url" content="https://krishan.is-a.dev/" />
-    <meta property="og:image" content="https://krishan.is-a.dev/android-chrome-512x512.png" />
+    <!-- 1200x630 share card (public/og-image.png). LinkedIn, WhatsApp,
+         Slack and X show a large preview only for an image this shape; the
+         old 512x512 favicon was cropped into a tiny square thumbnail. -->
+    <meta property="og:image" content="https://krishan.is-a.dev/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Krishan Murari, Full Stack Developer: C#, ASP.NET Core, Angular and AI" />
     <meta property="og:locale" content="en_US" />
 
     <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Krishan Murari — Full Stack Developer & Software Engineer" />
     <meta
       name="twitter:description"
-      content="Krishan Murari is a Full Stack Developer building scalable web apps with C#, ASP.NET Core, Angular, and TypeScript."
+      content="Krishan Murari is a Full Stack Developer in Mohali, India, building web apps with C#, ASP.NET Core, Angular and AI. Projects include Ally, Small Mart and Ariel HRMS."
     />
-    <meta name="twitter:image" content="https://krishan.is-a.dev/android-chrome-512x512.png" />
+    <meta name="twitter:image" content="https://krishan.is-a.dev/og-image.png" />
+    <meta name="twitter:image:alt" content="Krishan Murari, Full Stack Developer: C#, ASP.NET Core, Angular and AI" />
+    <meta name="twitter:creator" content="@KrishanMuraari" />
+    <meta name="theme-color" content="#0b0b10" />
+
+    <!-- rel="me" ties this site to the same person's profiles, so search
+         engines can connect "Krishan Murari" on GitHub and LinkedIn to it. -->
+    <link rel="me" href="https://github.com/krishanmurariji" />
+    <link rel="me" href="https://www.linkedin.com/in/krishan-murari/" />
 
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
@@ -81,9 +96,10 @@
       {
         "@context": "https://schema.org",
         "@type": "Person",
+        "@id": "https://krishan.is-a.dev/#person",
         "name": "Krishan Murari",
         "url": "https://krishan.is-a.dev/",
-        "image": "https://krishan.is-a.dev/android-chrome-512x512.png",
+        "image": "https://avatars.githubusercontent.com/u/144571603?v=4",
         "jobTitle": "Full Stack Developer",
         "description": "Full Stack Developer building scalable web applications with C#, ASP.NET Core, Angular, and TypeScript.",
         "email": "mailto:murari@krishan.is-a.dev",
@@ -119,30 +135,64 @@
         ]
       }
     </script>
+    <!-- WebSite, ProfilePage and one entry per featured project, generated
+         from src/data/projects.ts by dev/seo-plugin.ts. -->
+    <!--seo:jsonld-->
   </head>
   <body>
     <div id="root"></div>
-    <!-- Only rendered with scripting disabled — per the HTML spec, no
-         browser with JS enabled ever shows this, so it costs nothing for
-         the real (JS-driven desktop) experience. It exists for crawlers
-         that don't execute JS at all (not every bot does, even though
-         Googlebot generally does), matching the same facts SeoContent.tsx
-         puts in the DOM for JS-enabled visits — see that file's own
-         comment for the fuller reasoning on why this site needs either. -->
-    <noscript>
+    <!-- Crawlable introduction: real, accurate text in the first HTML
+         response, so every crawler (including ones that never run
+         JavaScript) and every screen reader gets who this site belongs to,
+         what he does and what he has built. The visible site is a WebGL
+         desktop whose content only appears after clicking dock icons, which
+         crawlers never do. Visually hidden with the standard clip pattern
+         (never display:none, which search engines discount). Styled inline
+         so it is hidden before any CSS loads. The Projects list inside is
+         generated from src/data/projects.ts by dev/seo-plugin.ts. -->
+    <div
+      id="seo-content"
+      style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0"
+    >
       <h1>Krishan Murari — Full Stack Developer &amp; Software Engineer</h1>
       <p>
         Krishan Murari is a Full Stack Developer based in Mohali, Punjab, India, building scalable web applications
-        with C#, ASP.NET Core, Angular, and TypeScript — HRMS, telehealth, and SaaS platforms with AI integrations
-        like OpenAI's GPT-4o, Whisper, and the Model Context Protocol.
+        with C#, ASP.NET Core, Angular, and TypeScript. He specializes in designing robust REST APIs, integrating AI
+        technologies such as OpenAI&rsquo;s GPT-4o, Whisper, Ollama, and the Model Context Protocol, and connecting
+        third-party services like Stripe, SendGrid, BoldSign, and DIDIT — delivering end-to-end HRMS, telehealth, and
+        SaaS solutions.
       </p>
+      <!--seo:projects-->
+      <h2>Experience</h2>
+      <ul>
+        <li>
+          Associate Software Engineer at Ariel Software Solutions Pvt. Ltd. (May 2026 – Present), Mohali, Punjab,
+          India — building Biomatrix, an MCP-integrated tool for Claude to read and update Google Drive/Docs files,
+          and customizing the Horilla HRMS platform with Microsoft Teams, Google/Outlook email intake, and OpenAI
+          resume parsing.
+        </li>
+        <li>
+          Full Stack Developer at Vineforce IT Services Pvt. Ltd. (April 2024 – February 2026), Mohali, Punjab, India
+          — shipped Mortho.ai (an AI-powered orthopedic telehealth platform with OpenAI Whisper transcription and
+          GPT-4o clinical notes), Excis Compliance (a global workforce management SaaS with Stripe billing and
+          Syncfusion scheduling), and Vineforce Teams (a cross-platform time-tracking desktop app).
+        </li>
+      </ul>
+      <h2>Skills</h2>
       <p>
-        Email <a href="mailto:murari@krishan.is-a.dev">murari@krishan.is-a.dev</a>, or find him on
+        C#, ASP.NET Core, Angular, TypeScript, SQL Server, Microsoft Azure, Python, .NET WinForms, Avalonia UI,
+        OpenAI GPT-4o, Whisper, Ollama, Model Context Protocol, Claude, Stripe, SendGrid, DIDIT, BoldSign, Google
+        Workspace APIs, Syncfusion, PrimeNG, React, Next.js, Node.js, PostgreSQL, Docker.
+      </p>
+      <h2>Contact</h2>
+      <p>
+        Email <a href="mailto:murari@krishan.is-a.dev">murari@krishan.is-a.dev</a>, or find Krishan Murari on
         <a href="https://github.com/krishanmurariji">GitHub</a>,
-        <a href="https://www.linkedin.com/in/krishan-murari/">LinkedIn</a>, and
+        <a href="https://www.linkedin.com/in/krishan-murari/">LinkedIn</a>,
+        <a href="https://www.instagram.com/krishanmurariji/">Instagram</a>, and
         <a href="https://twitter.com/KrishanMuraari">Twitter / X</a>.
       </p>
-    </noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

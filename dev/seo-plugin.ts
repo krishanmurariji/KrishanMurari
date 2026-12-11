@@ -3,7 +3,7 @@
 // and `vite build` (transformIndexHtml), so the dev server shows exactly
 // what ships.
 //
-// It does three things, all from src/data/projects.ts so nothing is copied
+// It does four things, all from src/data/projects.ts so nothing is copied
 // by hand:
 //   1. Replaces <!--seo:projects--> in index.html with a plain-HTML list of
 //      the featured projects inside the visually-hidden #seo-content block.
@@ -16,23 +16,12 @@
 //   3. Emits sitemap.xml with today's build date as <lastmod>, so every
 //      deploy tells search engines the page changed (a hand-edited date
 //      goes stale and gets ignored).
+//   4. Builds a plain-HTML page per project at /projects/<slug>/ and a
+//      /projects/ index (see dev/project-pages.ts), and lists them in the
+//      sitemap, so each project can rank and be shared on its own.
 import type { Plugin } from 'vite';
 import { PROJECTS, SITE_URL } from '../src/data/projects';
-
-const PERSON_ID = `${SITE_URL}#person`;
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-// JSON inside <script> must not be able to close the tag.
-function safeJson(value: unknown): string {
-  return JSON.stringify(value, null, 2).replace(/</g, '\\u003c');
-}
+import { PERSON_ID, escapeHtml, safeJson, projectPath, projectUrl, projectPageFiles } from './project-pages';
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -48,7 +37,7 @@ function projectsHtml(): string {
       .join(' · ');
     return [
       `<li id="${escapeHtml(p.slug)}">`,
-      `<h3>${escapeHtml(p.title)}: ${escapeHtml(p.tagline)}</h3>`,
+      `<h3><a href="${projectPath(p)}">${escapeHtml(p.title)}: ${escapeHtml(p.tagline)}</a></h3>`,
       `<p>${escapeHtml(p.problem)} ${escapeHtml(p.role)}</p>`,
       `<ul>${p.highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>`,
       `<p>Platform: ${escapeHtml(p.platform)}. Built with ${escapeHtml(p.stack.join(', '))}.</p>`,
@@ -57,7 +46,7 @@ function projectsHtml(): string {
     ].join('');
   }).join('\n        ');
 
-  return `<h2>Projects</h2>\n      <ul>\n        ${items}\n      </ul>`;
+  return `<h2><a href="/projects/">Projects</a></h2>\n      <ul>\n        ${items}\n      </ul>`;
 }
 
 function jsonLd(): string {
@@ -86,7 +75,7 @@ function jsonLd(): string {
       name: p.title,
       headline: p.tagline,
       description: `${p.problem} ${p.role}`,
-      url: p.primaryLink?.url ?? p.repoUrl,
+      url: projectUrl(p),
       codeRepository: p.repoUrl,
       programmingLanguage: p.stack,
       runtimePlatform: p.platform,
@@ -100,12 +89,11 @@ function jsonLd(): string {
 }
 
 function sitemapXml(): string {
+  const urls = [SITE_URL, ...projectPageFiles().map((f) => f.url)];
+  const entries = urls.map((loc) => `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${today()}</lastmod>\n  </url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>${SITE_URL}</loc>
-    <lastmod>${today()}</lastmod>
-  </url>
+${entries}
 </urlset>
 `;
 }
@@ -122,9 +110,22 @@ export function seoPlugin(): Plugin {
         res.setHeader('Content-Type', 'application/xml; charset=utf-8');
         res.end(sitemapXml());
       });
+      // Serve the project pages in dev exactly as they ship.
+      server.middlewares.use((req, res, next) => {
+        const path = (req.url ?? '').split('?')[0];
+        if (path !== '/projects' && !path.startsWith('/projects/')) return next();
+        const wanted = path.replace(/^\/+/, '').replace(/\/?$/, '/') + 'index.html';
+        const page = projectPageFiles().find((f) => f.fileName === wanted);
+        if (!page) return next();
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(page.html);
+      });
     },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemapXml() });
+      for (const page of projectPageFiles()) {
+        this.emitFile({ type: 'asset', fileName: page.fileName, source: page.html });
+      }
     },
   };
 }

@@ -252,6 +252,17 @@ function ProjectShowcase({ isLight }: { isLight: boolean }) {
           >
             View on GitHub ↗
           </a>
+          {/* The project's own page (built by dev/project-pages.ts): a plain,
+              shareable link with the same write-up, for posts and resumes. */}
+          <a
+            href={`/projects/${current.slug}/`}
+            target="_blank"
+            rel="noopener"
+            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${outlineBtnText} ${outlineBtnHover}`}
+            style={{ border: `1px solid ${border}` }}
+          >
+            Project page ↗
+          </a>
         </div>
       </article>
     </div>

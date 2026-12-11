@@ -23,7 +23,7 @@ export interface MediaVariant {
 export interface ProjectMedia {
   /** Brand-ish colour sampled from the promo — tints the loader. */
   accent: string;
-  /** 3:4 frame for the loader's card deck. */
+  /** 3:4 frame, shown cropped in the loader's film strip. */
   thumb: string;
   posters: Partial<Record<AspectKey, string>>;
   variants: MediaVariant[];

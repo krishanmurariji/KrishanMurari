@@ -37,7 +37,7 @@ import {
   type Box,
 } from './projects/media';
 
-// Long enough for the deck to visibly shuffle at least once (so the
+// Long enough for the film strip to visibly roll a few frames (so the
 // loader reads as intentional rather than a flash), short enough that a
 // warm reopen feels instant.
 const MIN_LOADER_MS = 1300;
@@ -169,7 +169,7 @@ export default function ProjectsApp({ interactive, isLight = true }: { interacti
   const detail = interactive && bandwidthReady && kbps ? `${formatKbps(kbps)} link` : null;
 
   const cards: LoaderCard[] = useMemo(() => {
-    // Rotate so the deck's front card is the project about to play.
+    // Rotate so the strip leads with the project about to play.
     const ordered = [...projects.slice(startIndex), ...projects.slice(0, startIndex)];
     return ordered.map((p) => ({ key: p.key, src: p.media.thumb, accent: p.media.accent }));
   }, [projects, startIndex]);

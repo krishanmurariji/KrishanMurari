@@ -506,3 +506,29 @@ html.lenis, html.lenis body {
 ::view-transition-new(root) {
   clip-path: var(--theme-vt-clip-from, none);
 }
+
+/* Profile skill cards (apps/profile/BentoProfile.tsx) — each tech icon
+   turns a full circle on its vertical axis, like a coin on a spindle.
+   Per-icon delay comes from inline `animation-delay` so neighbouring icons
+   don't spin in lockstep. Pauses on hover so a visitor can read the logo,
+   and stops entirely for prefers-reduced-motion. */
+@keyframes skill-spin-3d {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(360deg); }
+}
+.skill-icon-3d {
+  perspective: 240px;
+}
+.skill-icon-3d > .skill-icon-3d__spinner {
+  transform-style: preserve-3d;
+  animation: skill-spin-3d 6s linear infinite;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.18));
+}
+.skill-icon-3d:hover > .skill-icon-3d__spinner {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skill-icon-3d > .skill-icon-3d__spinner {
+    animation: none;
+  }
+}

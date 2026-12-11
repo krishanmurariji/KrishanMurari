@@ -1,279 +1,214 @@
 // Content for the dock's "Projects" window (see APP_BODIES in
-// AppWindow.tsx) — a hand-picked set of repos (see SHOWN_REPOS in
-// src/lib/github-projects.ts), fetched live from GitHub at runtime. One
-// project is shown at a time, full width: its demo video plays to
-// completion, then both the video and the info panel below it (name,
-// description, languages, Fork/Live/Code) advance together to the next
-// project, looping through all four forever. No live-site preview or
-// per-project card grid — just the video and that one panel, in sync.
-import { useEffect, useRef, useState } from 'react';
-import { fetchLiveProjects, GITHUB_USER, FALLBACK_LANGUAGE_COLOR, type Project } from '../../lib/github-projects';
+// AppWindow.tsx). Opening it runs in two beats:
+//
+//   1. Loader (projects/ProjectsLoader.tsx). Behind it, in order: measure
+//      the window, measure the connection (a ~1.5s streamed probe — skipped
+//      when this visit already has a fresh estimate), pick the right encode
+//      of the first project's demo for that size and speed, and buffer it.
+//      The loader's bar is that buffer's real progress; it lifts once the
+//      video can play through (or after MAX_LOADER_MS regardless — a slow
+//      start is better than a loader that never ends).
+//   2. Stage (projects/ProjectStage.tsx): full-bleed video cards, swipe /
+//      tap / loop, preloading the next card while the current one plays.
+//
+// Project details come from static seeds immediately and are refreshed
+// from the GitHub API in the background (see src/lib/github-projects.ts),
+// so neither beat ever waits on GitHub. Nothing here touches the network
+// unless the window is the real, interactive one — AppWindow's
+// useSharedSnapshots also mounts every app body off-screen at page load
+// just to rasterize a genie-animation snapshot, and that copy must not
+// start pulling video for a window nobody has opened yet.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { fetchLiveProjects, mergeProjects, peekLiveProjects, type Project } from '../../lib/github-projects';
+import { usePrefersReducedMotion } from '../../lib/useReducedMotion';
+import ProjectsLoader, { type LoaderCard } from './projects/ProjectsLoader';
+import ProjectStage, { type ShowcaseProject, type StageLoadState } from './projects/ProjectStage';
+import {
+  MEDIA_MANIFEST,
+  connectionHints,
+  formatKbps,
+  getBandwidthKbps,
+  isBandwidthFresh,
+  largestForBox,
+  probeBandwidth,
+  recordBandwidth,
+  variantLabel,
+  type Box,
+} from './projects/media';
 
-// Demo recordings, keyed by repo name (matching SHOWN_REPOS in
-// github-projects.ts). A repo with no entry here is skipped by the
-// showcase entirely — nothing to play or show for it.
-const PROJECT_VIDEOS: Record<string, string> = {
-  noor: '/videos/noor-demo.mp4',
-  'ally-releases': '/videos/ally-demo.mp4',
-  smallmart: '/videos/smallmart-demo.mp4',
-  'horilla-ai-recruitment': '/videos/horilla-demo.mp4',
-};
+// Long enough for the deck to visibly shuffle at least once (so the
+// loader reads as intentional rather than a flash), short enough that a
+// warm reopen feels instant.
+const MIN_LOADER_MS = 1300;
+const MIN_LOADER_REOPEN_MS = 700;
+const MAX_LOADER_MS = 12000;
 
-function PlayIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
-      <polygon points="6 3 20 12 6 21 6 3" />
-    </svg>
-  );
-}
-function PauseIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
-      <rect x="5" y="3" width="5" height="18" rx="1" />
-      <rect x="14" y="3" width="5" height="18" rx="1" />
-    </svg>
-  );
-}
-function PrevIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
-      <polygon points="19 20 9 12 19 4 19 20" />
-      <rect x="5" y="4" width="2" height="16" />
-    </svg>
-  );
-}
-function NextIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" {...props}>
-      <polygon points="5 4 15 12 5 20 5 4" />
-      <rect x="17" y="4" width="2" height="16" />
-    </svg>
-  );
-}
+// Which card was showing when the window last closed — reopening resumes
+// the loop there instead of always restarting from the first project.
+let lastIndex = 0;
+let openedBefore = false;
 
-function ProjectShowcase({ projects, isLight }: { projects: Project[]; isLight: boolean }) {
-  const playable = projects.filter((p) => PROJECT_VIDEOS[p.name.toLowerCase()]);
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  const videoRef = useRef<HTMLVideoElement>(null);
+export default function ProjectsApp({ interactive, isLight = true }: { interactive?: boolean; isLight?: boolean }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  const [box, setBox] = useState<Box | null>(null);
+  const [live, setLive] = useState<Project[] | null>(() => peekLiveProjects());
 
-  const current = playable[index % Math.max(playable.length, 1)];
+  const projects: ShowcaseProject[] = useMemo(
+    () => mergeProjects(live).flatMap((p) => (MEDIA_MANIFEST[p.key] ? [{ ...p, media: MEDIA_MANIFEST[p.key] }] : [])),
+    [live],
+  );
+  const startIndex = useRef(projects.length ? lastIndex % projects.length : 0).current;
+
+  const [bandwidthReady, setBandwidthReady] = useState(() => isBandwidthFresh() || connectionHints().saveData);
+  const [load, setLoad] = useState<StageLoadState>({ progress: 0, variant: null, ready: false });
+  const [minElapsed, setMinElapsed] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const shownProgress = useRef(0);
+
+  // The stage's real box — the window body under the title bar, which
+  // changes with fill-screen mode and device rotation.
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      setBox((prev) => {
+        const w = Math.round(r.width);
+        const h = Math.round(r.height);
+        return prev && prev.w === w && prev.h === h ? prev : { w, h };
+      });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
-    setPlaying(true);
-    videoRef.current?.play().catch(() => {
-      // Autoplay can be refused in some embedding contexts; the video just
-      // sits on its first frame until a user interacts with it, and the
-      // onPlay/onPause handlers below keep `playing` honest either way.
-    });
-  }, [index]);
-
-  if (!current) return null;
-
-  const next = () => setIndex((i) => (i + 1) % playable.length);
-  const prev = () => setIndex((i) => (i - 1 + playable.length) % playable.length);
-  const togglePlay = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    if (v.paused) v.play().catch(() => {});
-    else v.pause();
-  };
-
-  const textPrimary = isLight ? '#1c1c1e' : '#ffffff';
-  const textMuted = isLight ? 'text-black/55' : 'text-white/60';
-  const outlineBtnBorder = isLight ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.14)';
-  const outlineBtnText = isLight ? 'text-black/80' : 'text-white/85';
-  const outlineBtnHover = isLight ? 'hover:bg-black/5' : 'hover:bg-white/10';
-
-  return (
-    <div className="px-5 pb-6">
-      {/* Video stage — a visitor can step through projects manually (prev/
-          next) and pause to actually look at a frame, rather than only
-          ever riding the auto-advancing loop. Controls stay hidden until
-          hovered so the loop still reads as ambient/decorative at rest. */}
-      <div className="group relative h-[320px] overflow-hidden rounded-2xl bg-black">
-        <video
-          key={current.id}
-          ref={videoRef}
-          src={PROJECT_VIDEOS[current.name.toLowerCase()]}
-          autoPlay
-          muted
-          playsInline
-          onEnded={next}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          className="h-full w-full object-contain"
-        />
-
-        {playable.length > 1 && (
-          <div className="absolute right-4 top-4 flex gap-1.5">
-            {playable.map((p, i) => (
-              <button
-                key={p.id}
-                type="button"
-                aria-label={`Play ${p.name} demo`}
-                onClick={() => setIndex(i)}
-                className="h-1.5 rounded-full transition-all"
-                style={{ width: i === index % playable.length ? 20 : 8, background: i === index % playable.length ? '#ffffff' : 'rgba(255,255,255,0.4)' }}
-              />
-            ))}
-          </div>
-        )}
-
-        <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-4 pb-4 opacity-0 transition-opacity group-hover:opacity-100">
-          {playable.length > 1 && (
-            <button
-              type="button"
-              aria-label="Previous project"
-              onClick={prev}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition hover:scale-105 hover:text-white"
-              style={{ background: 'rgba(10,10,14,0.55)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }}
-            >
-              <PrevIcon className="h-4 w-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            aria-label={playing ? 'Pause' : 'Play'}
-            onClick={togglePlay}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-black transition hover:scale-105"
-            style={{ background: '#ffffff' }}
-          >
-            {playing ? <PauseIcon className="h-[18px] w-[18px]" /> : <PlayIcon className="ml-0.5 h-[18px] w-[18px]" />}
-          </button>
-          {playable.length > 1 && (
-            <button
-              type="button"
-              aria-label="Next project"
-              onClick={next}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition hover:scale-105 hover:text-white"
-              style={{ background: 'rgba(10,10,14,0.55)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }}
-            >
-              <NextIcon className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Info panel for whoever's playing right now — full width, one
-          project at a time, swapping in step with the video above. */}
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <h3 className="text-xl font-bold" style={{ color: textPrimary }}>
-            {current.name}
-          </h3>
-          <p className={`mt-1.5 max-w-2xl text-sm leading-relaxed ${textMuted}`}>{current.description}</p>
-
-          {current.languages.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-3">
-              {current.languages.map((lang) => (
-                <span key={lang.name} className={`flex items-center gap-1.5 text-xs font-medium ${textMuted}`}>
-                  <span className="h-2 w-2 rounded-full" style={{ background: lang.color }} />
-                  {lang.name}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="flex shrink-0 gap-2">
-          <a
-            href={`${current.repoUrl}/fork`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${outlineBtnText} ${outlineBtnHover}`}
-            style={{ border: `1px solid ${outlineBtnBorder}` }}
-          >
-            Fork
-          </a>
-          {current.homepage && (
-            <a
-              href={current.homepage}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-full px-4 py-2 text-xs font-semibold text-black transition hover:brightness-110"
-              style={{ background: current.languages[0]?.color ?? FALLBACK_LANGUAGE_COLOR }}
-            >
-              Live ↗
-            </a>
-          )}
-          <a
-            href={current.repoUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${outlineBtnText} ${outlineBtnHover}`}
-            style={{ border: `1px solid ${outlineBtnBorder}` }}
-          >
-            Code
-          </a>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export default function ProjectsApp({ isLight = true }: { isLight?: boolean }) {
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
+    if (!interactive) return;
     let cancelled = false;
     fetchLiveProjects()
       .then((p) => {
-        if (cancelled) return;
-        setProjects(p);
-        setStatus('ready');
+        if (!cancelled && p.length > 0) setLive(p);
       })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Failed to load projects.');
-        setStatus('error');
+      .catch(() => {
+        // seeds keep showing — nothing to surface to the visitor
       });
     return () => {
       cancelled = true;
     };
+  }, [interactive]);
+
+  // Measure the connection against the very file the first card would
+  // stream at full quality, once per visit-ish (see isBandwidthFresh).
+  const hasBox = box !== null;
+  useEffect(() => {
+    if (!interactive || bandwidthReady || !hasBox || projects.length === 0) return;
+    const first = projects[startIndex % projects.length];
+    const target = box ? largestForBox(first.media, box) : null;
+    if (!target) {
+      setBandwidthReady(true);
+      return;
+    }
+    const ctrl = new AbortController();
+    probeBandwidth(target.src, ctrl.signal).then((kbps) => {
+      if (ctrl.signal.aborted) return;
+      if (kbps !== null) recordBandwidth(kbps);
+      setBandwidthReady(true);
+    });
+    return () => ctrl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [interactive, bandwidthReady, hasBox]);
+
+  useEffect(() => {
+    if (!interactive) return;
+    const min = window.setTimeout(() => setMinElapsed(true), openedBefore ? MIN_LOADER_REOPEN_MS : MIN_LOADER_MS);
+    const max = window.setTimeout(() => setTimedOut(true), MAX_LOADER_MS);
+    openedBefore = true;
+    return () => {
+      window.clearTimeout(min);
+      window.clearTimeout(max);
+    };
+  }, [interactive]);
+
+  const stageMounted = Boolean(interactive && bandwidthReady && box && projects.length > 0);
+  const ready = stageMounted && minElapsed && (load.ready || timedOut);
+  useEffect(() => {
+    // Latched: once revealed, a later resize/re-pick never brings the loader back.
+    if (ready) setRevealed(true);
+  }, [ready]);
+
+  const onIndexChange = useCallback((i: number) => {
+    lastIndex = i;
   }, []);
 
-  const bg = isLight ? '#f4f3f7' : '#0c0c10';
-  const headingClass = isLight ? 'text-[#1c1c1e]' : 'text-white';
-  const subTextClass = isLight ? 'text-black/50' : 'text-white/50';
+  // ---- loader copy ------------------------------------------------------------
+  const firstProject = projects[startIndex % Math.max(projects.length, 1)];
+  const kbps = getBandwidthKbps();
+  let progress: number;
+  let status: string;
+  if (!interactive) {
+    progress = 0;
+    status = 'Opening projects';
+  } else if (!bandwidthReady) {
+    progress = 0.08;
+    status = 'Checking connection';
+  } else if (!load.variant) {
+    progress = 0.12;
+    status = 'Preparing demo';
+  } else {
+    progress = 0.12 + 0.88 * load.progress;
+    status = `${firstProject?.name ?? 'Demo'} · ${variantLabel(load.variant)}`;
+  }
+  // Never let the bar run backwards (e.g. an encode swap restarting the buffer count).
+  shownProgress.current = Math.max(shownProgress.current, ready ? 1 : progress);
+  const detail = interactive && bandwidthReady && kbps ? `${formatKbps(kbps)} link` : null;
+
+  const cards: LoaderCard[] = useMemo(() => {
+    // Rotate so the deck's front card is the project about to play.
+    const ordered = [...projects.slice(startIndex), ...projects.slice(0, startIndex)];
+    return ordered.map((p) => ({ key: p.key, src: p.media.thumb, accent: p.media.accent }));
+  }, [projects, startIndex]);
 
   return (
-    <div data-lenis-prevent className="no-scrollbar h-full w-full overflow-y-auto" style={{ background: bg }}>
-      <div className="px-6 pb-2 pt-6">
-        <h2 className={`text-lg font-semibold ${headingClass}`}>Projects</h2>
-      </div>
-
-      {status === 'loading' && (
-        <div className={`flex items-center justify-center gap-2 py-16 text-sm ${subTextClass}`}>
-          <span
-            className="h-4 w-4 animate-spin rounded-full border-2"
-            style={{ borderColor: isLight ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.2)', borderTopColor: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.7)' }}
+    <div ref={rootRef} data-lenis-prevent className="relative h-full w-full overflow-hidden bg-black">
+      {stageMounted && box && (
+        <motion.div
+          className="absolute inset-0"
+          // Invisible behind the loader: keep Tab and screen readers out of it.
+          inert={!revealed}
+          initial={false}
+          animate={revealed ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.985 }}
+          transition={{ duration: reducedMotion ? 0 : 0.5, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <ProjectStage
+            projects={projects}
+            box={box}
+            active={revealed}
+            initialIndex={startIndex}
+            reducedMotion={reducedMotion}
+            onIndexChange={onIndexChange}
+            onLoadState={revealed ? undefined : setLoad}
           />
-          Loading projects&hellip;
-        </div>
+        </motion.div>
       )}
 
-      {status === 'error' && (
-        <div className={`flex flex-col items-center gap-2 py-16 text-center text-sm ${subTextClass}`}>
-          <p>{error}</p>
-          <a
-            href={`https://github.com/${GITHUB_USER}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`underline underline-offset-2 ${isLight ? 'text-black/80' : 'text-white/80'}`}
+      <AnimatePresence>
+        {!revealed && (
+          <motion.div
+            key="loader"
+            className="absolute inset-0 z-30"
+            exit={{ opacity: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.45, ease: 'easeOut' }}
           >
-            View on GitHub instead ↗
-          </a>
-        </div>
-      )}
-
-      {status === 'ready' && projects.length === 0 && (
-        <div className={`py-16 text-center text-sm ${subTextClass}`}>No public projects with a live URL yet.</div>
-      )}
-
-      {status === 'ready' && projects.length > 0 && <ProjectShowcase projects={projects} isLight={isLight} />}
+            <ProjectsLoader isLight={isLight} progress={shownProgress.current} status={status} detail={detail} cards={cards} />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

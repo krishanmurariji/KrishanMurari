@@ -70,7 +70,7 @@ export function chatDevPlugin(): Plugin {
           return;
         }
         if (!checkGlobalDailyLimit('chat', GLOBAL_DAILY_MAX)) {
-          sendJson(503, { error: "The assistant's had a lot of visitors today and is resting — please email Krishan directly at murari@krishan.is-a.dev." });
+          sendJson(503, { error: "The assistant's had a lot of visitors today and is resting — please reach Krishan through the Contact form (the Email app in the dock)." });
           return;
         }
 
@@ -104,7 +104,7 @@ export function chatDevPlugin(): Plugin {
           sendJson(200, { reply });
         } catch (err) {
           console.error('[chat] All configured AI providers failed:', err);
-          sendJson(502, { error: "Sorry, I couldn't get a response together just now — please try again, or email Krishan directly." });
+          sendJson(502, { error: "Sorry, I couldn't get a response together just now — please try again, or reach Krishan through the Contact form (the Email app in the dock)." });
         }
       });
     },

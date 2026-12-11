@@ -11,7 +11,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",
-    "lint": "tsc --noEmit && node scripts/check-pattern-sync.mjs"
+    "lint": "tsc --noEmit && node scripts/check-pattern-sync.mjs && node scripts/check-assistant-privacy.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

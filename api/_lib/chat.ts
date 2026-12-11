@@ -59,7 +59,7 @@ export function validateChatBody(body: Record<string, unknown>): { messages?: Ch
     return { error: 'messages must be a non-empty array' };
   }
   if (rawMessages.length > MAX_MESSAGES) {
-    return { error: "This conversation has gotten long — please start a new one, or email Krishan directly at murari@krishan.is-a.dev." };
+    return { error: "This conversation has gotten long — please start a new one, or reach Krishan through the Contact form (the Email app in the dock)." };
   }
 
   const messages: ChatMessage[] = [];
@@ -88,8 +88,23 @@ export function validateChatBody(body: Record<string, unknown>): { messages?: Ch
   return { messages, turnstileToken };
 }
 
-const FALLBACK_REPLY = "Sorry, I couldn't come up with a reply to that — try rephrasing, or reach Krishan directly at murari@krishan.is-a.dev.";
-const BLOCKED_REPLY = "I can only help with questions about Krishan's background and work — let's keep to that. You can also reach him directly at murari@krishan.is-a.dev.";
+const FALLBACK_REPLY = "Sorry, I couldn't come up with a reply to that — try rephrasing, or reach Krishan through the Contact form (the Email app in the dock).";
+const BLOCKED_REPLY = "I can only help with questions about Krishan's background and work — let's keep to that. You can also reach him through the Contact form (the Email app in the dock).";
+
+// Last line of defence for visitor privacy: even though the knowledge base
+// above holds no email address or phone number, a model can still be
+// talked into producing one (made up, or echoed from the visitor's own
+// message). Every reply passes through this before it leaves the server,
+// so nothing shaped like an email or a phone number ever reaches the page.
+const REDACTED_CONTACT = '[contact details hidden, please use the Contact form]';
+const EMAIL_LIKE = /[A-Z0-9._%+-]+\s*(?:@|\(at\)|\[at\]|\{at\}|\s+at\s+)\s*[A-Z0-9-]+(?:\s*(?:\.|\(dot\)|\[dot\]|\{dot\}|\s+dot\s+)\s*[A-Z0-9-]+)+/gi;
+const PHONE_LIKE = /\+?\(?\d[\d\s().\-\u2010-\u2015]{6,}\d/g;
+
+export function redactPersonalInfo(text: string): string {
+  return text
+    .replace(EMAIL_LIKE, (match) => (/@|\(at\)|\[at\]|\{at\}/i.test(match) || /\s+dot\s+/i.test(match) ? REDACTED_CONTACT : match))
+    .replace(PHONE_LIKE, (match) => (match.replace(/\D/g, '').length >= 10 ? REDACTED_CONTACT : match));
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -191,7 +206,7 @@ export interface ChatProviderKeys {
 export async function generateAssistantReply(keys: ChatProviderKeys, messages: ChatMessage[]): Promise<string> {
   if (keys.openaiKey) {
     try {
-      return await generateWithOpenAI(keys.openaiKey, messages);
+      return redactPersonalInfo(await generateWithOpenAI(keys.openaiKey, messages));
     } catch (err) {
       console.error('[chat] OpenAI request failed, falling back to Gemini:', err);
       if (!keys.geminiKey) throw err;
@@ -200,5 +215,5 @@ export async function generateAssistantReply(keys: ChatProviderKeys, messages: C
   if (!keys.geminiKey) {
     throw new Error('No AI provider API key configured (need OPENAI_API_KEY and/or GEMINI_API_KEY)');
   }
-  return generateWithGemini(keys.geminiKey, messages);
+  return redactPersonalInfo(await generateWithGemini(keys.geminiKey, messages));
 }

@@ -1,0 +1,49 @@
+name: Tell search engines about updates (IndexNow)
+
+# Every time Vercel finishes a production deploy, send the URLs in the live
+# sitemap.xml to IndexNow, so Bing (and Yandex, Naver, Seznam, Yep, which
+# share IndexNow submissions) recrawl the site within hours instead of
+# whenever they next happen to visit. Google does not take part in
+# IndexNow; it is reached through Search Console and the sitemap instead.
+#
+# The key below is not a secret: IndexNow proves ownership by fetching
+# https://krishan.is-a.dev/<key>.txt, which is public/<key>.txt in this repo.
+# If you ever change it, rename that file to match.
+on:
+  deployment_status: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  SITE: https://krishan.is-a.dev
+  INDEXNOW_KEY: 51a3d71ee5614c6569cf55b23ab069d3
+
+jobs:
+  ping:
+    # Only after a successful production deploy (Vercel reports one
+    # deployment_status per deploy), or when run by hand.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the key file is live
+        run: |
+          body=$(curl -fsS "$SITE/$INDEXNOW_KEY.txt")
+          test "$body" = "$INDEXNOW_KEY"
+
+      - name: Submit every URL in the sitemap
+        run: |
+          urls=$(curl -fsS "$SITE/sitemap.xml" | grep -oE '<loc>[^<]+</loc>' | sed -E 's#</?loc>##g')
+          echo "Submitting:"; echo "$urls"
+          payload=$(jq -n --arg host "${SITE#https://}" --arg key "$INDEXNOW_KEY" \
+            --arg loc "$SITE/$INDEXNOW_KEY.txt" --arg urls "$urls" \
+            '{host: $host, key: $key, keyLocation: $loc, urlList: ($urls | split("\n") | map(select(length > 0)))}')
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST https://api.indexnow.org/indexnow \
+            -H 'Content-Type: application/json; charset=utf-8' -d "$payload")
+          echo "IndexNow answered HTTP $code"
+          # 200 = accepted, 202 = accepted while the key is being checked.
+          case "$code" in 200|202) ;; *) exit 1 ;; esac

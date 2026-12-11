@@ -252,6 +252,67 @@ function AchievementFlank({
 
 const INTRO_MS = 3000;
 
+// The About text now comes from the GitHub profile's own bio
+// (api.github.com/users/{handle}, public and CORS-enabled, no token), so
+// editing the bio on GitHub updates the site without a redeploy. ABOUT_ME
+// stays as the fallback for a failed/rate-limited request or an empty bio.
+// The fetch starts as soon as the window mounts, during the Ripple intro,
+// and gives up after BIO_TIMEOUT_MS — shorter than INTRO_MS, so the text is
+// settled before the grid (and DecryptedText's reveal) ever shows, instead
+// of the paragraph swapping mid-animation. Cached per browser session since
+// unauthenticated GitHub API calls are limited to 60/hour per IP.
+const BIO_URL = `https://api.github.com/users/${GITHUB_HANDLE}`;
+const BIO_CACHE_KEY = `github-bio:${GITHUB_HANDLE}`;
+const BIO_TIMEOUT_MS = 2500;
+
+function readCachedBio(): string | null {
+  try {
+    return window.sessionStorage.getItem(BIO_CACHE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function useGithubBio(): string | null {
+  const [bio, setBio] = useState<string | null>(readCachedBio);
+  useEffect(() => {
+    if (bio) return;
+    let settled = false;
+    const finish = (text: string) => {
+      if (settled) return;
+      settled = true;
+      setBio(text);
+    };
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      controller.abort();
+      finish(ABOUT_ME);
+    }, BIO_TIMEOUT_MS);
+    fetch(BIO_URL, { signal: controller.signal, headers: { Accept: 'application/vnd.github+json' } })
+      .then((res) => (res.ok ? (res.json() as Promise<{ bio?: string | null }>) : null))
+      .then((data) => {
+        const text = data?.bio?.replace(/\s+/g, ' ').trim();
+        if (text) {
+          try {
+            window.sessionStorage.setItem(BIO_CACHE_KEY, text);
+          } catch {
+            // Storage blocked (private mode etc.) — just skip the cache.
+          }
+        }
+        finish(text || ABOUT_ME);
+      })
+      .catch(() => finish(ABOUT_ME))
+      .finally(() => window.clearTimeout(timer));
+    return () => {
+      settled = true;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return bio;
+}
+
 function tileClass(isLight: boolean) {
   return `overflow-hidden rounded-2xl shadow-sm backdrop-blur-md ${
     isLight ? 'bg-white/85 ring-1 ring-black/5' : 'bg-white/[0.06] ring-1 ring-white/10'
@@ -437,7 +498,14 @@ function IconGridTile({ heading, items, index, isLight }: { heading: string; ite
             whileHover={{ y: -3, scale: 1.12 }}
             transition={{ type: 'spring', stiffness: 400, damping: 15 }}
           >
-            {item.kind === 'img' ? <img src={item.src} alt={item.alt} className="h-8 w-8 object-contain" /> : item.node}
+            {/* Each icon spins on its own vertical axis (see .skill-icon-3d
+                in index.css); the negative delay offsets each one into a
+                different point of the turn so a card never spins in sync. */}
+            <div className="skill-icon-3d">
+              <div className="skill-icon-3d__spinner" style={{ animationDelay: `${-((index * 4 + i) * 0.7) % 6}s` }}>
+                {item.kind === 'img' ? <img src={item.src} alt={item.alt} className="h-8 w-8 object-contain" /> : item.node}
+              </div>
+            </div>
             <span className={`text-[10px] leading-tight ${isLight ? 'text-black/60' : 'text-white/60'}`}>{item.alt}</span>
           </motion.div>
         ))}
@@ -451,7 +519,7 @@ function IconGridTile({ heading, items, index, isLight }: { heading: string; ite
 // via DecryptedText once the grid is visible — no designation/location/
 // experience text, no logo above the photo, per explicit feedback dropping
 // both.
-function HeroTile({ isLight }: { isLight: boolean }) {
+function HeroTile({ isLight, bio, expanded }: { isLight: boolean; bio: string | null; expanded: boolean }) {
   const nameColor = isLight ? '#3a3a3e' : '#f4f3f7';
   const nameShine = isLight ? '#ffffff' : '#9a9aa5';
   const githubStats = useGithubStats();
@@ -574,16 +642,29 @@ function HeroTile({ isLight }: { isLight: boolean }) {
             576px regardless of how wide the card actually was, leaving
             large empty gutters on either side once the card widened past
             that; it now spans the same width as the photo/banner above. */}
-        <p className={`w-full text-justify text-base leading-relaxed sm:text-lg ${isLight ? 'text-black/75' : 'text-white/80'}`}>
-          <DecryptedText text={ABOUT_ME} animateOn="view" sequential revealDirection="start" speed={16} maxIterations={36} />
-        </p>
+        {/* Small window: the bio on a single line, cut off with an
+            ellipsis (full text on hover via title). Expanded window (green
+            button): the whole bio. Keyed on the mode so switching replays
+            the decrypt reveal for the new layout. */}
+        {bio && (
+          <p
+            key={expanded ? 'full' : 'line'}
+            title={expanded ? undefined : bio}
+            className={`w-full text-base leading-relaxed sm:text-lg ${
+              expanded ? 'text-justify' : 'overflow-hidden text-ellipsis whitespace-nowrap text-center'
+            } ${isLight ? 'text-black/75' : 'text-white/80'}`}
+          >
+            <DecryptedText text={bio} animateOn="view" sequential revealDirection="start" speed={16} maxIterations={36} />
+          </p>
+        )}
       </div>
     </motion.div>
   );
 }
 
-export default function BentoProfile({ isLight = true }: { isLight?: boolean }) {
+export default function BentoProfile({ isLight = true, expanded = false }: { isLight?: boolean; expanded?: boolean }) {
   const [showGrid, setShowGrid] = useState(false);
+  const bio = useGithubBio();
 
   useEffect(() => {
     const t = window.setTimeout(() => setShowGrid(true), INTRO_MS);
@@ -657,7 +738,7 @@ export default function BentoProfile({ isLight = true }: { isLight?: boolean }) 
                 bit is the better use of the extra room than an uneven
                 last row. */}
             <div className="mx-auto grid max-w-6xl grid-cols-2 gap-5 @[900px]:grid-cols-3 @[1400px]:max-w-[1500px]">
-              <HeroTile isLight={isLight} />
+              <HeroTile isLight={isLight} bio={bio} expanded={expanded} />
               <IconGridTile heading="Languages" items={LANGUAGE_ICONS} index={0} isLight={isLight} />
               <IconGridTile heading="Frameworks" items={FRAMEWORK_ICONS} index={1} isLight={isLight} />
               <IconGridTile heading="AI Tools" items={AI_TOOL_ICONS} index={2} isLight={isLight} />

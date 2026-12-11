@@ -124,7 +124,10 @@ function renderGenie(
 // data and has no reason to know about window content.
 const APP_BODIES: Record<
   string,
-  ComponentType<{ interactive?: boolean; sceneCanvasRef?: React.RefObject<HTMLCanvasElement | null>; isLight?: boolean }>
+  // `expanded` mirrors WindowChrome's own `windowed` flag (true = the green
+  // button's fill-screen state), so a body can show a compact layout in the
+  // normal small window and a fuller one once the window is expanded.
+  ComponentType<{ interactive?: boolean; sceneCanvasRef?: React.RefObject<HTMLCanvasElement | null>; isLight?: boolean; expanded?: boolean }>
 > = {
   profile: ProfileApp,
   experience: ExperienceApp,
@@ -230,7 +233,7 @@ export function WindowChrome({
       {CustomBody ? (
         <div className={`flex-1 min-h-0 ${isLight ? 'bg-white' : 'bg-black'}`}>
           <Suspense fallback={null}>
-            <CustomBody interactive={interactive} sceneCanvasRef={sceneCanvasRef} isLight={isLight} />
+            <CustomBody interactive={interactive} sceneCanvasRef={sceneCanvasRef} isLight={isLight} expanded={!!windowed} />
           </Suspense>
         </div>
       ) : (

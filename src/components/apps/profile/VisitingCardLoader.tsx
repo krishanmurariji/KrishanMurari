@@ -1,19 +1,16 @@
-// The Profile window's opening loader: a minimal visiting card that starts
-// on its dark back (logo + domain), flips over once, and lands on its white
-// front (name, role, location, a few stack chips) just before the bento grid
-// fades in — so the intro ends on the same facts the profile opens with.
-// Timed to BentoProfile's INTRO_MS (3s): back ~0.9s, flip ~0.9s, front ~1.2s.
+// The Profile window's opening loader: a premium visiting card spinning a
+// full 360° on a tilted diagonal axis, modelled on the reference GIF Krishan
+// shared. One side carries only the logo (gold foil, via a CSS mask over the
+// site's own logo PNG), the other only the name (spaced gold-foil serif).
+// Because the spin axis runs corner-to-corner (bottom-left to top-right),
+// the landscape front turns portrait on its way round, so the name reads
+// vertically on the back, as in the reference.
 //
-// Deliberately carries no email address or phone number — only public,
-// already-on-the-site details (see ./shared.tsx).
+// Deliberately carries no email address or phone number.
 //
 // Scoped `<style>` with `vc-` prefixes, same as the other window loaders
 // (EnvelopeLoader, ProjectsLoader), so nothing collides with index.css.
-import { NAME, DESIGNATION } from './shared';
-
-const DOMAIN = 'krishan.is-a.dev';
-const PLACE = 'Mohali, India';
-const CHIPS = ['C#', 'ASP.NET Core', 'Angular', 'AI integrations'];
+import { NAME } from './shared';
 
 export default function VisitingCardLoader({ isLight = true }: { isLight?: boolean }) {
   return (
@@ -24,161 +21,147 @@ export default function VisitingCardLoader({ isLight = true }: { isLight?: boole
       aria-label={`Loading profile of ${NAME}`}
     >
       <style>{CSS}</style>
-      <div className="vc-scene">
+      <div className="vc-tilt" aria-hidden>
         <div className="vc-card">
-          <div className="vc-face vc-back" aria-hidden>
-            <img className="vc-back-logo" src="/android-chrome-192x192.png" alt="" draggable={false} />
-            <span className="vc-domain">{DOMAIN}</span>
-          </div>
           <div className="vc-face vc-front">
-            <div className="vc-head">
-              <img className="vc-logo" src="/android-chrome-192x192.png" alt="" draggable={false} />
-              <div className="vc-id">
-                <span className="vc-name">{NAME}</span>
-                <span className="vc-role">
-                  {DESIGNATION} · {PLACE}
-                </span>
-              </div>
-            </div>
-            <div className="vc-chips">
-              {CHIPS.map((c) => (
-                <span key={c} className="vc-chip">
-                  {c}
-                </span>
-              ))}
-            </div>
+            <span className="vc-logo" />
+          </div>
+          <div className="vc-face vc-back">
+            <span className="vc-name">{NAME}</span>
           </div>
         </div>
       </div>
-      <div className="vc-dots" aria-hidden>
-        <span />
-        <span />
-        <span />
-      </div>
+      <div className="vc-floor" aria-hidden />
     </div>
   );
 }
+
+const SPIN_MS = 3000;
 
 const CSS = `
 .vc-root {
   position: absolute;
   inset: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 28px;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  overflow: hidden;
+  perspective: 1400px;
 }
-.vc-root .vc-scene {
-  width: min(360px, 82%);
-  aspect-ratio: 360 / 206;
-  perspective: 1100px;
-  animation: vcRise 0.5s cubic-bezier(.2,.8,.2,1) both;
+.vc-dark {
+  background:
+    radial-gradient(120% 70% at 18% -10%, rgba(214,210,200,.55), rgba(120,116,108,.18) 45%, transparent 70%),
+    linear-gradient(170deg, #4a4843 0%, #2f2d29 55%, #262521 100%);
+}
+.vc-light {
+  background:
+    radial-gradient(120% 70% at 18% -10%, rgba(255,255,255,.95), rgba(255,255,255,.35) 45%, transparent 70%),
+    linear-gradient(170deg, #e4e2dd 0%, #cfccc5 60%, #c3c0b8 100%);
+}
+
+/* The resting tilt of the whole card, a little counter-clockwise like the
+   reference, plus a slight lean back so the spin reads in depth. */
+.vc-root .vc-tilt {
+  width: min(300px, 70%);
+  aspect-ratio: 300 / 176;
+  transform: rotateZ(-11deg) rotateX(14deg);
+  transform-style: preserve-3d;
+  animation: vcIn .6s cubic-bezier(.2,.8,.2,1) both;
 }
 .vc-root .vc-card {
   position: relative;
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  animation: vcFlip 0.9s cubic-bezier(.65,0,.35,1) 0.9s both;
+  animation: vcSpin ${SPIN_MS}ms cubic-bezier(.7,0,.3,1) .25s infinite;
 }
 .vc-root .vc-face {
   position: absolute;
   inset: 0;
-  box-sizing: border-box;
-  border-radius: 14px;
+  border-radius: 6px;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-}
-.vc-root .vc-back {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  background: #1c1c1e;
-  box-shadow: 0 20px 44px -18px rgba(0,0,0,.55);
+  /* Uncoated cotton stock: pale sage-white with a faint fibre texture and
+     a soft light falloff, not a flat fill. */
+  background:
+    radial-gradient(140% 120% at 20% 0%, rgba(255,255,255,.55), transparent 60%),
+    repeating-linear-gradient(115deg, rgba(0,0,0,.012) 0 2px, rgba(255,255,255,.02) 2px 4px),
+    #dfe3df;
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,.35),
+    0 1px 0 rgba(0,0,0,.08),
+    0 26px 50px -22px rgba(0,0,0,.6);
 }
-.vc-dark .vc-back { background: #26262a; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 20px 44px -18px rgba(0,0,0,.8); }
-.vc-root .vc-back-logo {
-  width: 56px;
-  height: 56px;
-  object-fit: contain;
-  animation: vcPulse 0.55s ease-in-out infinite alternate;
+.vc-root .vc-back { transform: rotateY(180deg); }
+
+/* Gold foil: a metallic gradient painted through the logo's own alpha, with
+   a slow sheen travelling across it. */
+.vc-root .vc-logo {
+  width: 30%;
+  aspect-ratio: 1;
+  -webkit-mask: url(/android-chrome-512x512.png) center / contain no-repeat;
+  mask: url(/android-chrome-512x512.png) center / contain no-repeat;
+  background: linear-gradient(115deg, #a8741a 0%, #e9b949 28%, #fff1b8 42%, #d99a2b 56%, #9c6a14 78%, #e3b24a 100%);
+  background-size: 250% 250%;
+  animation: vcSheen 2.4s ease-in-out infinite alternate;
+  filter: drop-shadow(0 .5px 0 rgba(90,60,10,.35));
 }
-.vc-root .vc-domain {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  letter-spacing: .2em;
+.vc-root .vc-name {
+  font-family: 'Cormorant Garamond', 'Playfair Display', Didot, 'Bodoni 72', Georgia, serif;
+  font-size: clamp(11px, 4.6cqw, 15px);
+  font-weight: 600;
+  letter-spacing: .42em;
   text-transform: uppercase;
-  color: #a8a6ae;
+  white-space: nowrap;
+  padding-left: .42em;
+  background: linear-gradient(115deg, #c4902f 0%, #e9b949 30%, #fff1b8 45%, #d99a2b 60%, #b07a1c 100%);
+  background-size: 250% 250%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: vcSheen 2.4s ease-in-out infinite alternate;
 }
-.vc-root .vc-front {
-  transform: rotateY(180deg);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 7% 8%;
-  background: #ffffff;
-  box-shadow: 0 20px 44px -18px rgba(28,28,30,.35);
-}
-.vc-dark .vc-front { background: #f4f3f7; }
-.vc-root .vc-head { display: flex; align-items: center; gap: 14px; }
-.vc-root .vc-logo { width: 40px; height: 40px; object-fit: contain; flex-shrink: 0; }
-.vc-root .vc-id { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.vc-root .vc-name { font-size: 21px; font-weight: 700; letter-spacing: -0.01em; color: #1c1c1e; line-height: 1.15; }
-.vc-root .vc-role { font-size: 12px; font-weight: 500; color: #6b6b72; }
-.vc-root .vc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.vc-root .vc-chip {
-  font-size: 11px;
-  font-weight: 500;
-  padding: 4px 9px;
-  border-radius: 999px;
-  background: #f1f0f4;
-  color: #3a3a3e;
-}
-.vc-dark .vc-chip { background: #e6e4ea; }
-.vc-root .vc-dots { display: flex; gap: 7px; }
-.vc-root .vc-dots span {
-  width: 6px;
-  height: 6px;
+.vc-root .vc-back { container-type: inline-size; }
+
+/* Contact shadow on the "floor" that breathes with the spin. */
+.vc-root .vc-floor {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + min(120px, 22%));
+  width: min(260px, 60%);
+  height: 26px;
+  transform: translateX(-50%);
   border-radius: 50%;
-  background: #1c1c1e;
-  animation: vcDot 1.2s ease-in-out infinite;
+  background: radial-gradient(closest-side, rgba(0,0,0,.35), transparent);
+  filter: blur(6px);
+  animation: vcFloor ${SPIN_MS}ms cubic-bezier(.7,0,.3,1) .25s infinite;
 }
-.vc-dark .vc-dots span { background: #f4f3f7; }
-.vc-root .vc-dots span:nth-child(2) { animation-delay: .15s; }
-.vc-root .vc-dots span:nth-child(3) { animation-delay: .3s; }
+.vc-light .vc-floor { background: radial-gradient(closest-side, rgba(0,0,0,.22), transparent); }
 
-@media (max-width: 420px) {
-  .vc-root .vc-name { font-size: 17px; }
-  .vc-root .vc-role { font-size: 11px; }
-  .vc-root .vc-logo { width: 32px; height: 32px; }
-  .vc-root .vc-chip { font-size: 10px; padding: 3px 7px; }
+/* Holds briefly on each face, then turns; one loop = a full 360°. */
+@keyframes vcSpin {
+  0%, 12% { transform: rotate3d(1, -1, 0, 0deg); }
+  44%, 60% { transform: rotate3d(1, -1, 0, 180deg); }
+  92%, 100% { transform: rotate3d(1, -1, 0, 360deg); }
 }
-
-@keyframes vcRise {
-  from { opacity: 0; transform: translateY(14px) scale(.97); }
-  to { opacity: 1; transform: none; }
+@keyframes vcFloor {
+  0%, 12%, 44%, 60%, 92%, 100% { opacity: 1; transform: translateX(-50%) scaleX(1); }
+  28%, 76% { opacity: .45; transform: translateX(-50%) scaleX(.55); }
 }
-@keyframes vcFlip {
-  0% { transform: rotateY(0) translateY(0); }
-  50% { transform: rotateY(90deg) translateY(-10px); }
-  100% { transform: rotateY(180deg) translateY(0); }
+@keyframes vcIn {
+  from { opacity: 0; transform: rotateZ(-11deg) rotateX(14deg) translateY(18px) scale(.96); }
+  to { opacity: 1; transform: rotateZ(-11deg) rotateX(14deg); }
 }
-@keyframes vcPulse {
-  from { transform: scale(.94); opacity: .75; }
-  to { transform: scale(1.04); opacity: 1; }
-}
-@keyframes vcDot {
-  0%, 100% { opacity: .2; transform: translateY(0); }
-  50% { opacity: 1; transform: translateY(-3px); }
+@keyframes vcSheen {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
 }
 
-/* Reduced motion: skip the flip and show the front straight away. */
+/* Reduced motion: no spin, just the logo side at rest. */
 @media (prefers-reduced-motion: reduce) {
-  .vc-root .vc-scene, .vc-root .vc-back-logo, .vc-root .vc-dots span { animation: none; }
-  .vc-root .vc-card { animation: none; transform: rotateY(180deg); }
+  .vc-root .vc-tilt, .vc-root .vc-card, .vc-root .vc-logo, .vc-root .vc-name, .vc-root .vc-floor { animation: none; }
 }
 `;

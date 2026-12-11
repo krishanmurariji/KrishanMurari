@@ -1,6 +1,6 @@
-// Profile window content: a 3-second intro (a minimal visiting card that
-// flips from its logo side to its details side, see ./VisitingCardLoader.tsx)
-// over a MagicUI Ripple (see ../../ui/ripple.tsx), then the ripple keeps
+// Profile window content: a ~3-second intro (a premium visiting card doing
+// one full 360° spin on a tilted axis, logo on one side and name on the
+// other, see ./VisitingCardLoader.tsx) over a MagicUI Ripple (see ../../ui/ripple.tsx), then the ripple keeps
 // running as a quiet background while a bento grid fades in on top — a
 // full-width Hero card (a live GitHub contribution-calendar banner, a big
 // centered photo overlapping it by half with the name split either side,
@@ -252,7 +252,7 @@ function AchievementFlank({
   );
 }
 
-const INTRO_MS = 3000;
+const INTRO_MS = 3200;
 
 function tileClass(isLight: boolean) {
   return `overflow-hidden rounded-2xl shadow-sm backdrop-blur-md ${

@@ -73,6 +73,17 @@ function useOpenSize(): Size {
   return size;
 }
 
+// Height for a window filled to the whole screen (green button). Not
+// `100vh`: on phones that's the *largest* viewport (browser toolbar
+// hidden), so while the toolbar is showing the window's bottom edge sits
+// underneath it. The body still scrolls, but only to its own end, which is
+// off-screen, so the Email window's Send button could never be reached.
+// `100dvh` tracks the space that's actually visible; the `innerHeight`
+// fallback is for browsers without dynamic viewport units (it's read at
+// render time, and useOpenSize re-renders on every resize).
+const SUPPORTS_DVH = typeof CSS !== 'undefined' && CSS.supports?.('height', '100dvh');
+const fillHeight = (): number | string => (SUPPORTS_DVH ? '100dvh' : window.innerHeight);
+
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const eioC = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -605,7 +616,7 @@ export default function AppWindow({
           style={{
             transition: 'left 0.3s ease, top 0.3s ease, width 0.3s ease, height 0.3s ease, border-radius 0.3s ease',
             ...(windowed
-              ? { left: 0, top: 0, width: '100vw', height: '100vh', borderRadius: 0 }
+              ? { left: 0, top: 0, width: '100%', height: fillHeight(), borderRadius: 0 }
               : { left: winPos.x, top: winPos.y, width: openSize.w, height: openSize.h, borderRadius: 12 }),
           }}
         >

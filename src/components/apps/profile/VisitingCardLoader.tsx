@@ -21,6 +21,7 @@ export default function VisitingCardLoader({ isLight = true }: { isLight?: boole
       aria-label={`Loading profile of ${NAME}`}
     >
       <style>{CSS}</style>
+      <div className="vc-floor" aria-hidden />
       <div className="vc-tilt" aria-hidden>
         <div className="vc-card">
           <div className="vc-face vc-front">
@@ -31,7 +32,6 @@ export default function VisitingCardLoader({ isLight = true }: { isLight?: boole
           </div>
         </div>
       </div>
-      <div className="vc-floor" aria-hidden />
     </div>
   );
 }
@@ -62,6 +62,8 @@ const CSS = `
 /* The resting tilt of the whole card, a little counter-clockwise like the
    reference, plus a slight lean back so the spin reads in depth. */
 .vc-root .vc-tilt {
+  position: relative;
+  z-index: 1;
   width: min(300px, 70%);
   aspect-ratio: 300 / 176;
   transform: rotateZ(-11deg) rotateX(14deg);

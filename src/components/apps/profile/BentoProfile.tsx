@@ -1,6 +1,6 @@
-// Profile window content: a ~3-second intro (a brushed-titanium visiting
-// card slowly flipping from its logo side to its name side, see
-// ./VisitingCardLoader.tsx) over a MagicUI Ripple (see ../../ui/ripple.tsx), then the ripple keeps
+// Profile window content: a ~5-second intro (a black-and-gold visiting card
+// whose logo is drawn in gold, then flips to have the name written in gold,
+// see ./VisitingCardLoader.tsx) over a MagicUI Ripple (see ../../ui/ripple.tsx), then the ripple keeps
 // running as a quiet background while a bento grid fades in on top — a
 // full-width Hero card (a live GitHub contribution-calendar banner, a big
 // centered photo overlapping it by half with the name split either side,
@@ -252,7 +252,7 @@ function AchievementFlank({
   );
 }
 
-const INTRO_MS = 3200;
+const INTRO_MS = 4900;
 
 // The About text now comes from the GitHub profile's own bio
 // (api.github.com/users/{handle}, public and CORS-enabled, no token), so

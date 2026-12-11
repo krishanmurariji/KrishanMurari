@@ -1,6 +1,6 @@
 // The Projects window's opening loader — same "intro plays, then content
 // fades in" role as the Email window's EnvelopeLoader and the Experience
-// window's EyeIntro, but this one is *honest*: it stays up exactly as long
+// window's CareerLoader, but this one is *honest*: it stays up exactly as long
 // as the first demo video needs to buffer (bounded by ProjectsApp's
 // MIN/MAX_LOADER_MS), and its bar is that buffer's real progress.
 //

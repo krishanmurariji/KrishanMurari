@@ -1,26 +1,23 @@
-// Experience window content. A short "eye" intro (see ./EyeIntro.tsx —
-// adapted from a plain CSS animation the user supplied) plays once, the
-// same "intro plays, then content fades in" pattern BentoProfile already
-// uses for the Profile window's own logo/ripple intro — including for the
-// hidden copy AppWindow renders purely to snapshot for the dock's genie
-// zoom (see useSharedSnapshots in AppWindow.tsx): that snapshot is taken at
-// a fixed 50ms after mount, which lands inside the eye intro for BOTH
-// copies, so the genie zoom and the just-opened window show the same eye
-// animation instead of the genie showing the real content and the window
-// then cutting to the intro. Once the intro's done, a company switcher
-// (segmented tabs, not one long infinite-scroll list) and an accordion of
-// that company's projects take over, on the same background gradient the
-// eye intro uses so the cut from intro to content doesn't jump.
+// Experience window content. A short career-timeline loader (see
+// ./CareerLoader.tsx) plays once, the same "intro plays, then content fades
+// in" pattern the Projects and Email windows use, including for the hidden
+// copy AppWindow renders purely to snapshot for the dock's genie zoom (see
+// useSharedSnapshots in AppWindow.tsx): that snapshot is taken at a fixed
+// 50ms after mount, which lands inside the loader for BOTH copies, so the
+// genie zoom and the just-opened window show the same loader instead of the
+// genie showing the real content and the window then cutting to the intro.
+// Once the loader's done, a company switcher (segmented tabs, not one long
+// infinite-scroll list) and an accordion of that company's projects take
+// over, on the same background gradient the loader sits on so the cut from
+// intro to content doesn't jump.
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { EXPERIENCE, formatDuration, formatRange, totalExperienceLabel } from './data';
 import type { CompanyEntry, ProjectEntry, TechItem } from './data';
-import EyeIntro from './EyeIntro';
+import CareerLoader from './CareerLoader';
 
-// The eye animation's own CSS keyframes are a fixed 4s infinite loop (see
-// EyeIntro.tsx) — showing it for exactly one full cycle means the intro
-// exits right as the loop would seam back to its start, instead of cutting
-// off mid-blink at an arbitrary point.
+// CareerLoader's sweep runs a little over 3s, then holds on "Present" for
+// a beat before this swaps to the content.
 const INTRO_MS = 4000;
 
 const BG_GRADIENT = 'linear-gradient(-45deg, #8691b3, #edeef3)';
@@ -175,7 +172,7 @@ export default function ExperienceTimeline({ interactive }: { interactive?: bool
   // Both this copy and the hidden one AppWindow renders purely to snapshot
   // for the dock's genie zoom start the intro identically — the snapshot
   // is taken 50ms after mount, well inside the intro, so the genie zoom and
-  // the window that opens from it show the same eye animation instead of
+  // the window that opens from it show the same loader instead of
   // the genie showing the real content and the window then cutting to the
   // intro.
   const [showContent, setShowContent] = useState(false);
@@ -193,7 +190,7 @@ export default function ExperienceTimeline({ interactive }: { interactive?: bool
       <AnimatePresence>
         {!showContent && (
           <motion.div key="intro" exit={{ opacity: 0 }} transition={{ duration: 0.5 }} className="absolute inset-0 z-20">
-            <EyeIntro />
+            <CareerLoader />
           </motion.div>
         )}
       </AnimatePresence>

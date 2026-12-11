@@ -27,7 +27,7 @@ const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
 // How long the envelope-loader intro plays before the form fades in — the
 // same "intro plays, then content fades in" pattern as the Experience
-// window's EyeIntro and the Profile window's Ripple intro (see those
+// window's CareerLoader and the Profile window's Ripple intro (see those
 // components' own INTRO_MS comments). This one's animation is a much
 // smaller/simpler loop than either of those, so it gets a shorter hold.
 const INTRO_MS = 1500;

@@ -1,11 +1,11 @@
 // A brief "envelope" loading animation played once before the Email
 // window's form reveals itself — the same "intro plays, then content fades
 // in" pattern used by the Experience window (see
-// ../experience/EyeIntro.tsx's own comment) and the Profile window
+// ../experience/CareerLoader.tsx) and the Profile window
 // (BentoProfile.tsx's `INTRO_MS`). Adapted from a plain CSS
 // (styled-components) snippet the user supplied — this project doesn't use
-// styled-components, so it's ported to a scoped `<style>` block the same
-// way EyeIntro.tsx was, with every class/keyframe name prefixed (`email*`)
+// styled-components, so it's ported to a scoped `<style>` block like the
+// other section loaders, with every class/keyframe name prefixed (`email*`)
 // so it can't collide with anything else in the app's global stylesheet.
 export default function EnvelopeLoader() {
   return (

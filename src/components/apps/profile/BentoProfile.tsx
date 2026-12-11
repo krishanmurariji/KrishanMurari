@@ -1,5 +1,6 @@
-// Profile window content: a 3-second MagicUI Ripple intro with the site's
-// own logo centered on it (see ../../ui/ripple.tsx), then the ripple keeps
+// Profile window content: a ~3-second intro (a premium visiting card doing
+// one full 360° spin on a tilted axis, logo on one side and name on the
+// other, see ./VisitingCardLoader.tsx) over a MagicUI Ripple (see ../../ui/ripple.tsx), then the ripple keeps
 // running as a quiet background while a bento grid fades in on top — a
 // full-width Hero card (a live GitHub contribution-calendar banner, a big
 // centered photo overlapping it by half with the name split either side,
@@ -16,6 +17,7 @@ import { Ripple } from '../../ui/ripple';
 import ShinyText from '../../ui/shiny-text';
 import DecryptedText from '../../ui/decrypted-text';
 import { NAME, ABOUT_ME, AVATAR_URL, GITHUB_HANDLE } from './shared';
+import VisitingCardLoader from './VisitingCardLoader';
 
 // ghchart.rshah.org renders the actual GitHub-style green contribution
 // calendar (real per-day squares, GitHub's own color scale) — the other
@@ -250,7 +252,7 @@ function AchievementFlank({
   );
 }
 
-const INTRO_MS = 3000;
+const INTRO_MS = 3200;
 
 function tileClass(isLight: boolean) {
   return `overflow-hidden rounded-2xl shadow-sm backdrop-blur-md ${
@@ -607,12 +609,7 @@ export default function BentoProfile({ isLight = true }: { isLight?: boolean }) 
       <AnimatePresence>
         {!showGrid && (
           <motion.div key="intro" exit={{ opacity: 0 }} transition={{ duration: 0.5 }} className="absolute inset-0 z-10 flex items-center justify-center">
-            <img
-              src="/android-chrome-512x512.png"
-              alt="Logo"
-              className="h-20 w-20 object-contain"
-              style={{ filter: 'drop-shadow(0 4px 14px rgba(0,0,0,0.18))' }}
-            />
+            <VisitingCardLoader isLight={isLight} />
           </motion.div>
         )}
       </AnimatePresence>

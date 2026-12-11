@@ -1,6 +1,6 @@
-// Profile window content: a ~3-second intro (a premium visiting card doing
-// one full 360° spin on a tilted axis, logo on one side and name on the
-// other, see ./VisitingCardLoader.tsx) over a MagicUI Ripple (see ../../ui/ripple.tsx), then the ripple keeps
+// Profile window content: a ~3-second intro (a brushed-titanium visiting
+// card slowly flipping from its logo side to its name side, see
+// ./VisitingCardLoader.tsx) over a MagicUI Ripple (see ../../ui/ripple.tsx), then the ripple keeps
 // running as a quiet background while a bento grid fades in on top — a
 // full-width Hero card (a live GitHub contribution-calendar banner, a big
 // centered photo overlapping it by half with the name split either side,
@@ -690,7 +690,7 @@ export default function BentoProfile({ isLight = true, expanded = false }: { isL
       <AnimatePresence>
         {!showGrid && (
           <motion.div key="intro" exit={{ opacity: 0 }} transition={{ duration: 0.5 }} className="absolute inset-0 z-10 flex items-center justify-center">
-            <VisitingCardLoader isLight={isLight} />
+            <VisitingCardLoader />
           </motion.div>
         )}
       </AnimatePresence>

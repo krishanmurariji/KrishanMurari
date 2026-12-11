@@ -1,10 +1,12 @@
-// The Profile window's opening loader: a premium visiting card spinning a
-// full 360° on a tilted diagonal axis, modelled on the reference GIF Krishan
-// shared. One side carries only the logo (gold foil, via a CSS mask over the
-// site's own logo PNG), the other only the name (spaced gold-foil serif).
-// Because the spin axis runs corner-to-corner (bottom-left to top-right),
-// the landscape front turns portrait on its way round, so the name reads
-// vertically on the back, as in the reference.
+// The Profile window's opening loader: a brushed-titanium visiting card,
+// centred on the window's own MagicUI Ripple (BentoProfile draws it behind
+// this loader, so the loader itself is transparent), flipping horizontally
+// around its vertical axis in slow motion. One side carries only the logo
+// (embossed), the other only the name (engraved), as Krishan chose.
+//
+// The card has real thickness (stacked slices between the two faces,
+// visible as it turns edge-on) and a bright reflection gliding across the
+// metal.
 //
 // Deliberately carries no email address or phone number.
 //
@@ -12,10 +14,16 @@
 // (EnvelopeLoader, ProjectsLoader), so nothing collides with index.css.
 import { NAME } from './shared';
 
-export default function VisitingCardLoader({ isLight = true }: { isLight?: boolean }) {
+// Slices that make up the card's edge; enough that no gap shows edge-on.
+const EDGE_SLICES = 10;
+// One full loop (logo -> name -> logo). The first slow flip to the name
+// finishes at ~1.9s, well inside BentoProfile's INTRO_MS.
+const SPIN_MS = 5000;
+
+export default function VisitingCardLoader() {
   return (
     <div
-      className={`vc-root ${isLight ? 'vc-light' : 'vc-dark'}`}
+      className="vc-root"
       role="status"
       aria-live="polite"
       aria-label={`Loading profile of ${NAME}`}
@@ -23,48 +31,42 @@ export default function VisitingCardLoader({ isLight = true }: { isLight?: boole
       <style>{CSS}</style>
       <div className="vc-tilt" aria-hidden>
         <div className="vc-card">
+          {Array.from({ length: EDGE_SLICES }, (_, i) => (
+            <div
+              key={i}
+              className="vc-slice"
+              style={{ transform: `translateZ(calc(var(--vc-half) * ${(-1 + (2 * i) / (EDGE_SLICES - 1)).toFixed(3)}))` }}
+            />
+          ))}
           <div className="vc-face vc-front">
             <span className="vc-logo" />
+            <span className="vc-sweep" />
           </div>
           <div className="vc-face vc-back">
             <span className="vc-name">{NAME}</span>
+            <span className="vc-sweep" />
           </div>
         </div>
       </div>
-      <div className="vc-floor" aria-hidden />
     </div>
   );
 }
 
-const SPIN_MS = 3000;
-
 const CSS = `
 .vc-root {
+  --vc-half: 2px;
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-  perspective: 1400px;
-}
-.vc-dark {
-  background:
-    radial-gradient(120% 70% at 18% -10%, rgba(214,210,200,.55), rgba(120,116,108,.18) 45%, transparent 70%),
-    linear-gradient(170deg, #4a4843 0%, #2f2d29 55%, #262521 100%);
-}
-.vc-light {
-  background:
-    radial-gradient(120% 70% at 18% -10%, rgba(255,255,255,.95), rgba(255,255,255,.35) 45%, transparent 70%),
-    linear-gradient(170deg, #e4e2dd 0%, #cfccc5 60%, #c3c0b8 100%);
+  perspective: 1200px;
 }
 
-/* The resting tilt of the whole card, a little counter-clockwise like the
-   reference, plus a slight lean back so the spin reads in depth. */
 .vc-root .vc-tilt {
-  width: min(300px, 70%);
+  position: relative;
+  width: min(300px, 72%);
   aspect-ratio: 300 / 176;
-  transform: rotateZ(-11deg) rotateX(14deg);
   transform-style: preserve-3d;
   animation: vcIn .6s cubic-bezier(.2,.8,.2,1) both;
 }
@@ -73,95 +75,85 @@ const CSS = `
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  animation: vcSpin ${SPIN_MS}ms cubic-bezier(.7,0,.3,1) .25s infinite;
+  animation: vcFlip ${SPIN_MS}ms cubic-bezier(.45,0,.25,1) .3s infinite;
+}
+.vc-root .vc-slice {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #8d9197, #5f6369 50%, #8d9197);
 }
 .vc-root .vc-face {
   position: absolute;
   inset: 0;
-  border-radius: 6px;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  border-radius: 12px;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  /* Uncoated cotton stock: pale sage-white with a faint fibre texture and
-     a soft light falloff, not a flat fill. */
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  /* Brushed titanium: fine horizontal grain over a cool metallic ramp. */
   background:
-    radial-gradient(140% 120% at 20% 0%, rgba(255,255,255,.55), transparent 60%),
-    repeating-linear-gradient(115deg, rgba(0,0,0,.012) 0 2px, rgba(255,255,255,.02) 2px 4px),
-    #dfe3df;
+    repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 1px, rgba(0,0,0,.04) 1px 3px),
+    linear-gradient(135deg, #c9cdd2 0%, #8e9399 35%, #d9dde1 55%, #7f848a 80%, #b5b9be 100%);
   box-shadow:
     inset 0 0 0 1px rgba(255,255,255,.35),
-    0 1px 0 rgba(0,0,0,.08),
-    0 26px 50px -22px rgba(0,0,0,.6);
+    0 18px 40px -16px rgba(0,0,0,.45);
 }
-.vc-root .vc-back { transform: rotateY(180deg); }
+.vc-root .vc-front { transform: translateZ(var(--vc-half)); }
+.vc-root .vc-back { transform: translateZ(calc(var(--vc-half) * -1)) rotateY(180deg); container-type: inline-size; }
 
-/* Gold foil: a metallic gradient painted through the logo's own alpha, with
-   a slow sheen travelling across it. */
+/* Embossed logo: the logo's own shape, lit from the top-left. */
 .vc-root .vc-logo {
   width: 30%;
   aspect-ratio: 1;
   -webkit-mask: url(/android-chrome-512x512.png) center / contain no-repeat;
   mask: url(/android-chrome-512x512.png) center / contain no-repeat;
-  background: linear-gradient(115deg, #a8741a 0%, #e9b949 28%, #fff1b8 42%, #d99a2b 56%, #9c6a14 78%, #e3b24a 100%);
-  background-size: 250% 250%;
-  animation: vcSheen 2.4s ease-in-out infinite alternate;
-  filter: drop-shadow(0 .5px 0 rgba(90,60,10,.35));
+  background: linear-gradient(135deg, #6b7076, #9da2a8);
+  filter: drop-shadow(1px 1px 0 rgba(255,255,255,.55)) drop-shadow(-1px -1px 0 rgba(0,0,0,.35));
 }
+/* Engraved name. */
 .vc-root .vc-name {
   font-family: 'Cormorant Garamond', 'Playfair Display', Didot, 'Bodoni 72', Georgia, serif;
-  font-size: clamp(11px, 4.6cqw, 15px);
+  font-size: clamp(10px, 5cqw, 15px);
   font-weight: 600;
-  letter-spacing: .42em;
+  letter-spacing: .38em;
+  padding-left: .38em;
   text-transform: uppercase;
   white-space: nowrap;
-  padding-left: .42em;
-  background: linear-gradient(115deg, #c4902f 0%, #e9b949 30%, #fff1b8 45%, #d99a2b 60%, #b07a1c 100%);
-  background-size: 250% 250%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: vcSheen 2.4s ease-in-out infinite alternate;
+  color: #464a50;
+  text-shadow: 1px 1px 0 rgba(255,255,255,.55), -1px -1px 0 rgba(0,0,0,.25);
 }
-.vc-root .vc-back { container-type: inline-size; }
 
-/* Contact shadow on the "floor" that breathes with the spin. */
-.vc-root .vc-floor {
+/* A bright reflection gliding across the metal. */
+.vc-root .vc-sweep {
   position: absolute;
-  left: 50%;
-  top: calc(50% + min(120px, 22%));
-  width: min(260px, 60%);
-  height: 26px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0,0,0,.35), transparent);
-  filter: blur(6px);
-  animation: vcFloor ${SPIN_MS}ms cubic-bezier(.7,0,.3,1) .25s infinite;
+  inset: -40%;
+  background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.35) 50%, transparent 60%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: vcSweep ${SPIN_MS / 2}ms ease-in-out infinite;
 }
-.vc-light .vc-floor { background: radial-gradient(closest-side, rgba(0,0,0,.22), transparent); }
 
-/* Holds briefly on each face, then turns; one loop = a full 360°. */
-@keyframes vcSpin {
-  0%, 12% { transform: rotate3d(1, -1, 0, 0deg); }
-  44%, 60% { transform: rotate3d(1, -1, 0, 180deg); }
-  92%, 100% { transform: rotate3d(1, -1, 0, 360deg); }
-}
-@keyframes vcFloor {
-  0%, 12%, 44%, 60%, 92%, 100% { opacity: 1; transform: translateX(-50%) scaleX(1); }
-  28%, 76% { opacity: .45; transform: translateX(-50%) scaleX(.55); }
+/* Slow horizontal flip around the vertical axis: rest on the logo, turn
+   slowly to the name, rest, turn on round to the logo. */
+@keyframes vcFlip {
+  0%, 6% { transform: rotateY(0deg); }
+  34%, 56% { transform: rotateY(180deg); }
+  84%, 100% { transform: rotateY(360deg); }
 }
 @keyframes vcIn {
-  from { opacity: 0; transform: rotateZ(-11deg) rotateX(14deg) translateY(18px) scale(.96); }
-  to { opacity: 1; transform: rotateZ(-11deg) rotateX(14deg); }
+  from { opacity: 0; transform: translateY(14px) scale(.96); }
+  to { opacity: 1; transform: none; }
 }
-@keyframes vcSheen {
-  from { background-position: 0% 50%; }
-  to { background-position: 100% 50%; }
+@keyframes vcSweep {
+  from { transform: translateX(-60%); }
+  to { transform: translateX(60%); }
 }
 
-/* Reduced motion: no spin, just the logo side at rest. */
+/* Reduced motion: no flip, just the logo side at rest. */
 @media (prefers-reduced-motion: reduce) {
-  .vc-root .vc-tilt, .vc-root .vc-card, .vc-root .vc-logo, .vc-root .vc-name, .vc-root .vc-floor { animation: none; }
+  .vc-root .vc-tilt, .vc-root .vc-card, .vc-root .vc-sweep { animation: none; }
 }
 `;

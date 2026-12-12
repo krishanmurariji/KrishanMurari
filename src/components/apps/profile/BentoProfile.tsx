@@ -1,6 +1,5 @@
-// Profile window content: a ~5-second intro (a black-and-gold visiting card
-// whose logo is drawn in gold, then flips to have the name written in gold,
-// see ./VisitingCardLoader.tsx) over a MagicUI Ripple (see ../../ui/ripple.tsx), then the ripple keeps
+// Profile window content: an intro playing Krishan's black-and-gold
+// business-card video (see ./VisitingCardLoader.tsx) over a MagicUI Ripple (see ../../ui/ripple.tsx), then the ripple keeps
 // running as a quiet background while a bento grid fades in on top — a
 // full-width Hero card (a live GitHub contribution-calendar banner, a big
 // centered photo overlapping it by half with the name split either side,
@@ -10,7 +9,7 @@
 // Frameworks, AI Tools, Databases, Integrations, and everyday Tools — kept
 // to the specific set the user actually wants shown, not the fuller resume
 // list from earlier drafts.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Ripple } from '../../ui/ripple';
@@ -252,7 +251,10 @@ function AchievementFlank({
   );
 }
 
-const INTRO_MS = 4900;
+// Upper bound on the intro. The loader normally ends it itself when the
+// business-card video finishes (~10s, see VisitingCardLoader.tsx); this only
+// catches a video that stalls mid-way on a slow connection.
+const INTRO_MS = 13000;
 
 // The About text now comes from the GitHub profile's own bio
 // (api.github.com/users/{handle}, public and CORS-enabled, no token), so
@@ -672,6 +674,7 @@ export default function BentoProfile({ isLight = true, expanded = false }: { isL
     const t = window.setTimeout(() => setShowGrid(true), INTRO_MS);
     return () => window.clearTimeout(t);
   }, []);
+  const finishIntro = useCallback(() => setShowGrid(true), []);
 
   return (
     <div className={`relative h-full w-full overflow-hidden ${isLight ? 'bg-[#f4f3f7]' : 'bg-black'}`}>
@@ -690,7 +693,7 @@ export default function BentoProfile({ isLight = true, expanded = false }: { isL
       <AnimatePresence>
         {!showGrid && (
           <motion.div key="intro" exit={{ opacity: 0 }} transition={{ duration: 0.5 }} className="absolute inset-0 z-10 flex items-center justify-center">
-            <VisitingCardLoader />
+            <VisitingCardLoader onDone={finishIntro} />
           </motion.div>
         )}
       </AnimatePresence>

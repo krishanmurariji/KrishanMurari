@@ -7,9 +7,11 @@
 // bottom-right corner. That watermark is a provenance mark, so the frame is
 // shown whole: `object-fit: contain` (never `cover`, which would crop the
 // corner on a window narrower than 16:9). Any space the 16:9 frame leaves
-// (phones, tall windows) is filled by a blurred, dimmed copy of the same
-// footage behind it, so there are no hard letterbox bars. A clean export from Krishan's own Gemini/Veo account can be
-// dropped in at the same paths later with no code change.
+// (wide-but-tall windows) is filled by a blurred, dimmed copy of the same
+// footage behind it, so there are no hard letterbox bars. Portrait screens
+// get their own 9:16 version instead (see PORTRAIT_SRC), whose watermark
+// sits where `cover` keeps it. A clean export from Krishan's own Gemini/Veo
+// account can be dropped in at the same paths later with no code change.
 //
 // Files (public/videos/profile/): business-card.webm (VP9) and .mp4
 // (H.264, faststart) re-encoded from the original at 1280px with the audio
@@ -26,11 +28,14 @@ import { usePrefersReducedMotion } from '../../../lib/useReducedMotion';
 
 const SRC = '/videos/profile/business-card';
 // A 9:16 version for portrait screens (phones), so the video fills the
-// window there instead of letterboxing. None exists yet (Gemini returned
-// only 16:9); when one does, add business-card-portrait.{webm,mp4,
-// -poster.jpg,-final.jpg} next to the others and set this to
-// `${SRC}-portrait`. Until then portrait screens fall back to the 16:9 file.
-const PORTRAIT_SRC: string | null = null;
+// window there instead of floating in the middle with empty space above
+// and below. It's built from the same 16:9 footage (Gemini returned only
+// 16:9): the centre of the frame, where the card always is, scaled to the
+// full 720px width; the space above and below filled with the frame's own
+// bokeh, enlarged and softened; and Gemini's watermark carried over from the
+// original's corner to just below the card, inside the area a 1:2 to 1:1
+// window keeps when the video is cropped to fill it (`cover` below).
+const PORTRAIT_SRC: string | null = `${SRC}-portrait`;
 
 function pickSource(): string {
   if (!PORTRAIT_SRC || typeof window === 'undefined' || !window.matchMedia) return SRC;
@@ -44,6 +49,9 @@ export default function VisitingCardLoader({ onDone }: { onDone?: () => void }) 
   const videoRef = useRef<HTMLVideoElement>(null);
   // Picked once at mount: switching files mid-playback would restart it.
   const [src] = useState(pickSource);
+  // The portrait file is made to be cropped to fill (see PORTRAIT_SRC);
+  // the 16:9 one is always shown whole over its blurred backdrop.
+  const portrait = src === PORTRAIT_SRC;
   // Keep the latest callback without restarting the effects below.
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
@@ -61,7 +69,7 @@ export default function VisitingCardLoader({ onDone }: { onDone?: () => void }) 
   }, [reduced]);
 
   return (
-    <div className="vc-root" role="status" aria-live="polite" aria-label={`Loading profile of ${NAME}`}>
+    <div className={`vc-root${portrait ? ' vc-portrait' : ''}`} role="status" aria-live="polite" aria-label={`Loading profile of ${NAME}`}>
       <style>{CSS}</style>
       {reduced ? (
         <>
@@ -74,10 +82,12 @@ export default function VisitingCardLoader({ onDone }: { onDone?: () => void }) 
               tall or narrow windows) with the same footage, blurred and
               dimmed, so there are no hard bars; the sharp copy on top is
               always shown whole. */}
+          {!portrait && (
           <video className="vc-backdrop" autoPlay muted playsInline loop preload="auto" aria-hidden tabIndex={-1} disablePictureInPicture>
             <source src={`${src}.webm`} type="video/webm" />
             <source src={`${src}.mp4`} type="video/mp4" />
           </video>
+          )}
           <video
             ref={videoRef}
             className="vc-media"
@@ -129,4 +139,6 @@ const CSS = `
   pointer-events: none;
   user-select: none;
 }
+.vc-portrait .vc-media { object-fit: cover; }
+.vc-portrait .vc-backdrop { display: none; }
 `;

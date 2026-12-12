@@ -12,7 +12,8 @@
 // dropped in at the same paths later with no code change.
 //
 // Files (public/videos/profile/): business-card.webm (VP9) and .mp4
-// (H.264, faststart) re-encoded from the original at 1280px with the audio
+// (H.264, faststart) for landscape boxes, business-card-portrait.* (9:16)
+// for tall ones, re-encoded from the originals with the audio
 // stripped; business-card-poster.jpg (first frame, shown until playback
 // starts) and business-card-final.jpg (last frame, shown instead of the
 // video under prefers-reduced-motion).
@@ -20,35 +21,40 @@
 // `onDone` fires when the video ends, or right away if it can't play
 // (error, or autoplay refused), so a failure never strands the visitor on
 // the loader; BentoProfile also keeps its own upper-bound timer.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NAME } from './shared';
 import { usePrefersReducedMotion } from '../../../lib/useReducedMotion';
 
 const SRC = '/videos/profile/business-card';
-// A 9:16 version for portrait screens (phones), so the video fills the
-// window there instead of letterboxing. None exists yet (Gemini returned
-// only 16:9); when one does, add business-card-portrait.{webm,mp4,
-// -poster.jpg,-final.jpg} next to the others and set this to
-// `${SRC}-portrait`. Until then portrait screens fall back to the 16:9 file.
-const PORTRAIT_SRC: string | null = null;
+// 9:16 version for tall windows (phones, portrait tablets), so the video
+// fills the window there instead of sitting in a blurred band.
+const PORTRAIT_SRC = `${SRC}-portrait`;
 
-function pickSource(): string {
-  if (!PORTRAIT_SRC || typeof window === 'undefined' || !window.matchMedia) return SRC;
-  return window.matchMedia('(orientation: portrait)').matches ? PORTRAIT_SRC : SRC;
+// Picked from the loader's own box, not the screen: the Profile window is a
+// landscape box on desktop even on a tall monitor, and a tall box on phones.
+function pickSource(el: HTMLElement | null): string {
+  if (!el) return SRC;
+  const { width, height } = el.getBoundingClientRect();
+  return height > width ? PORTRAIT_SRC : SRC;
 }
 // How long the finished card rests on screen under reduced motion.
 const REDUCED_MOTION_HOLD_MS = 1800;
 
 export default function VisitingCardLoader({ onDone }: { onDone?: () => void }) {
   const reduced = usePrefersReducedMotion();
+  const rootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  // Picked once at mount: switching files mid-playback would restart it.
-  const [src] = useState(pickSource);
+  // Picked once, before first paint (layout effect), from the loader's
+  // measured box; not re-picked on resize, since switching files
+  // mid-playback would restart it.
+  const [src, setSrc] = useState<string | null>(null);
+  useLayoutEffect(() => setSrc(pickSource(rootRef.current)), []);
   // Keep the latest callback without restarting the effects below.
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
 
   useEffect(() => {
+    if (!src) return;
     if (reduced) {
       const t = window.setTimeout(() => doneRef.current?.(), REDUCED_MOTION_HOLD_MS);
       return () => window.clearTimeout(t);
@@ -58,12 +64,12 @@ export default function VisitingCardLoader({ onDone }: { onDone?: () => void }) 
     // Some browsers ignore the autoplay attribute on a re-mounted element;
     // ask explicitly, and move on if playback is refused.
     v.play()?.catch(() => doneRef.current?.());
-  }, [reduced]);
+  }, [reduced, src]);
 
   return (
-    <div className="vc-root" role="status" aria-live="polite" aria-label={`Loading profile of ${NAME}`}>
+    <div ref={rootRef} className="vc-root" role="status" aria-live="polite" aria-label={`Loading profile of ${NAME}`}>
       <style>{CSS}</style>
-      {reduced ? (
+      {!src ? null : reduced ? (
         <>
           <img className="vc-backdrop" src={`${src}-final.jpg`} alt="" draggable={false} />
           <img className="vc-media" src={`${src}-final.jpg`} alt="" draggable={false} />

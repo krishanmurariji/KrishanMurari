@@ -29,12 +29,13 @@ import { usePrefersReducedMotion } from '../../../lib/useReducedMotion';
 const SRC = '/videos/profile/business-card';
 // A 9:16 version for portrait screens (phones), so the video fills the
 // window there instead of floating in the middle with empty space above
-// and below. It's built from the same 16:9 footage (Gemini returned only
-// 16:9): the centre of the frame, where the card always is, scaled to the
-// full 720px width; the space above and below filled with the frame's own
-// bokeh, enlarged and softened; and Gemini's watermark carried over from the
-// original's corner to just below the card, inside the area a 1:2 to 1:1
-// window keeps when the video is cropped to fill it (`cover` below).
+// and below: Krishan's own portrait cut of the same animation (Gemini), with
+// the name set on two lines. Shown with `cover`, anchored low (see
+// .vc-portrait below), because a phone's window is usually a little wider
+// than 9:16, so filling it trims the top or bottom. In the 720x1280 frame
+// the card spans y ~300-950 and Gemini's watermark sits at ~(600, 1160);
+// anchoring at 80% keeps both in view for windows from about 1:2 up to
+// about 4:5 wide.
 const PORTRAIT_SRC: string | null = `${SRC}-portrait`;
 
 function pickSource(): string {
@@ -139,6 +140,6 @@ const CSS = `
   pointer-events: none;
   user-select: none;
 }
-.vc-portrait .vc-media { object-fit: cover; }
+.vc-portrait .vc-media { object-fit: cover; object-position: 50% 80%; }
 .vc-portrait .vc-backdrop { display: none; }
 `;
